@@ -1081,31 +1081,61 @@ export type Database = {
       }
       ivr_settings: {
         Row: {
+          ask_delivery: boolean
           closed_message: string | null
+          confirm_details: boolean
           enabled: boolean
+          existing_mode: string
           greeting: string | null
+          help_mode: string
           id: number
+          max_tries: number
           name_by_voice: boolean
           office_phone: string | null
+          texts: NonNullable<Json>
+          transfer_phone: string | null
+          transfer_synced_at: string | null
+          transfer_synced_phone: string | null
+          unknown_mode: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          ask_delivery?: boolean
           closed_message?: string | null
+          confirm_details?: boolean
           enabled?: boolean
+          existing_mode?: string
           greeting?: string | null
+          help_mode?: string
           id?: number
+          max_tries?: number
           name_by_voice?: boolean
           office_phone?: string | null
+          texts?: NonNullable<Json>
+          transfer_phone?: string | null
+          transfer_synced_at?: string | null
+          transfer_synced_phone?: string | null
+          unknown_mode?: string
           updated_at?: string
         }
         Update: {
+          ask_delivery?: boolean
           closed_message?: string | null
+          confirm_details?: boolean
           enabled?: boolean
+          existing_mode?: string
           greeting?: string | null
+          help_mode?: string
           id?: number
+          max_tries?: number
           name_by_voice?: boolean
           office_phone?: string | null
+          texts?: NonNullable<Json>
+          transfer_phone?: string | null
+          transfer_synced_at?: string | null
+          transfer_synced_phone?: string | null
+          unknown_mode?: string
           updated_at?: string
         }
         Relationships: []

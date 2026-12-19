@@ -7,6 +7,7 @@ import {
   Home,
   PackageCheck,
   PackageOpen,
+  PhoneCall,
   School,
   Settings,
   ShoppingBag,
@@ -59,6 +60,7 @@ export const NAV_ITEMS: NavEntry[] = [
   { href: '/shipments', label: 'מסירה ומשלוחים', icon: Truck, perm: ['shipments_view', 'pickups_do'], ready: true },
   { href: '/finance', label: 'כספים והוצאות', icon: Wallet, perm: ['finance_view', 'expenses_manage', 'supplier_payments_manage'], ready: true },
   { href: '/reports', label: 'דוחות', icon: BarChart3, perm: 'reports_view', ready: true },
+  { href: '/phone-line', label: 'קו טלפוני', icon: PhoneCall, perm: ['ivr_view', 'ivr_settings'], ready: true },
   {
     group: 'setup',
     label: 'הגדרת המערכת',

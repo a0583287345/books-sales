@@ -107,6 +107,9 @@
   `ivr_confirm_order` (definer, רק service_role); שליפות: `ivr_identify`, `ivr_open_institutions`, `ivr_class_books`, `ivr_iy_state`
 - `student_enrollments` – רשימת תלמידים (ת"ז ← מוסד/כיתה לשנה). ברשימה → הזמנה "חדשה"; לא ברשימה → רישום עצמי
   "ממתינה לאישור" + "לבדיקה"; ניתוק באמצע → נשמר כ"ממתינה" ובשיחה חוזרת מאשרים/בוחרים מחדש. `ivr_settings` – שורה אחת
+- מסך `phone-line/page.tsx`: יומן שיחות + הגדרות (`ivr_settings`: מצבים, טלפונים, `texts` = נוסחים). כל משפט בשיחה דרך
+  `say(ctx, key, vars)` ב-engine – נוסח חדש = מפתח חדש ב-`lib/ivr/texts.ts`. העברה לנציג = `go_to_folder=/8` (שלוחת routing),
+  מעודכנת מ-`/api/ivr/settings` (`YEMOT_API_TOKEN`); פעילה רק כש-`transfer_synced_phone` = `transfer_phone`
 - בדיקה מקומית: הדמיית בקשות של ימות המשיח (ApiCallId, ApiPhone, הערך vN שנשאל) מול `next dev` עם `YEMOT_SECRET`
 
 ## הרשאות (במסד)

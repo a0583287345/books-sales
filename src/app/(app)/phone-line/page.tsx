@@ -1,0 +1,558 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { PhoneCall, RotateCcw, Save, Settings2 } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/components/AuthContext';
+import { PageGuard, Protect } from '@/components/Protect';
+import PhoneLink from '@/components/PhoneLink';
+import { Button, EmptyState, Field, inputClass, PageHeader, Spinner } from '@/components/ui';
+import { toast } from '@/components/Toaster';
+import { dbErrorMessage } from '@/lib/dbErrors';
+import { callServerApi } from '@/lib/apiClient';
+import { normalizeSearch } from '@/lib/format';
+import { FilterStatus, matches, MultiSelect, SearchBox, useStoredState } from '@/components/filters';
+import { IVR_TEXTS, IVR_TEXT_DEFAULTS, IVR_VAR_HELP, type IvrMode, type IvrTextKey } from '@/lib/ivr/texts';
+
+// =====================================================================
+// קו טלפוני (ימות המשיח): יומן שיחות + הגדרות, מצבים ונוסחי ההקראה.
+// השרת (/api/ivr/yemot) קורא את ההגדרות בכל שיחה – שינוי נכנס לתוקף מהשיחה הבאה.
+// =====================================================================
+
+export default function PhoneLinePage() {
+  return (
+    <PageGuard permId={['ivr_view', 'ivr_settings']}>
+      <PhoneLineScreen />
+    </PageGuard>
+  );
+}
+
+type Tab = 'calls' | 'settings';
+
+function PhoneLineScreen() {
+  const { hasPermission } = useAuth();
+  const canSettings = hasPermission('ivr_settings');
+  const canView = hasPermission('ivr_view');
+  const [tab, setTab] = useState<Tab>(canView ? 'calls' : 'settings');
+  const tabs: [Tab, string, boolean][] = [
+    ['calls', 'יומן שיחות', canView],
+    ['settings', 'הגדרות ונוסחים', canSettings],
+  ];
+  return (
+    <div>
+      <PageHeader title="קו טלפוני" />
+      <div className="mb-4 flex gap-1 border-b border-slate-200">
+        {tabs
+          .filter(([, , ok]) => ok)
+          .map(([t, label]) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={`whitespace-nowrap border-b-2 px-5 py-3 text-base ${tab === t ? 'border-blue-600 font-semibold text-blue-700' : 'border-transparent text-slate-600'}`}
+            >
+              {label}
+            </button>
+          ))}
+      </div>
+      {tab === 'calls' && canView && <CallsTab />}
+      {tab === 'settings' && canSettings && <SettingsTab />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// יומן שיחות
+// ---------------------------------------------------------------------
+
+const RESULT_LABELS: Record<string, string> = {
+  ordered: 'הזמנה נקלטה',
+  pending: 'נקלטה – ממתינה לאישור',
+  hangup_saved: 'נותק באמצע – נשמר כממתינה',
+  existing: 'כבר יש הזמנה',
+  not_found: 'לא ברשימת התלמידים',
+  wrong_details: 'אמר שהפרטים לא נכונים',
+  invalid: 'יותר מדי טעויות הקשה',
+  closed: 'המכירה / הקו סגורים',
+  abandoned: 'ניתק בלי הזמנה',
+  error: 'תקלה',
+  transfer: 'הועבר למשרד',
+};
+const resultLabel = (r: string | null) => {
+  if (!r) return 'בשיחה / לא הסתיים';
+  if (r.endsWith('_transfer')) return `${RESULT_LABELS[r.replace('_transfer', '')] ?? ''} – הועבר למשרד`;
+  return RESULT_LABELS[r] ?? r;
+};
+const resultKey = (r: string | null) => (r?.endsWith('_transfer') ? 'transfer' : r ?? 'open');
+const RESULT_TONE: Record<string, string> = {
+  ordered: 'bg-emerald-100 text-emerald-800',
+  pending: 'bg-blue-100 text-blue-800',
+  hangup_saved: 'bg-amber-100 text-amber-800',
+  error: 'bg-red-100 text-red-800',
+  invalid: 'bg-red-50 text-red-700',
+  transfer: 'bg-violet-100 text-violet-800',
+};
+
+const STEP_LABELS: Record<string, string> = {
+  start: 'פתיחה',
+  id: 'הקשת תעודת זהות',
+  confirm_student: 'אישור פרטי התלמיד',
+  selfreg: 'הצעה להירשם',
+  resume: 'הזמנה שלא הושלמה',
+  inst: 'בחירת מוסד',
+  inst_number: 'בחירת מוסד',
+  class: 'בחירת כיתה',
+  optional: 'בחירת ספרים',
+  delivery: 'אופן מסירה',
+  name: 'הקלטת שם',
+  summary: 'סיכום ואישור',
+  empty: 'לא נבחרו ספרים',
+  done: 'הסתיים',
+};
+
+type CallRow = {
+  id: number;
+  phone: string | null;
+  id_number: string | null;
+  step: string;
+  result: string | null;
+  started_at: string;
+  ended_at: string | null;
+  name_recording: string | null;
+  name_text: string | null;
+  customers: { number: number; first_name: string; last_name: string } | null;
+  orders: { id: string; number: number; status: string } | null;
+};
+
+function CallsTab() {
+  const { hasPermission } = useAuth();
+  const [rows, setRows] = useState<CallRow[] | null>(null);
+  const [search, setSearch] = useState('');
+  const [f, setF] = useStoredState('phone-line:calls', { result: [] as string[] });
+
+  useEffect(() => {
+    let cancelled = false;
+    void supabase
+      .from('ivr_calls')
+      .select('id, phone, id_number, step, result, started_at, ended_at, name_recording, name_text, customers(number, first_name, last_name), orders(id, number, status)')
+      .order('started_at', { ascending: false })
+      .limit(500)
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) toast.error(dbErrorMessage(error.message));
+        setRows((data ?? []) as unknown as CallRow[]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const resultOptions = useMemo(
+    () =>
+      [...new Set((rows ?? []).map((r) => resultKey(r.result)))].map((k) => ({
+        value: k,
+        label: k === 'open' ? 'בשיחה / לא הסתיים' : RESULT_LABELS[k] ?? k,
+      })),
+    [rows]
+  );
+
+  if (!rows) return <Spinner />;
+  const q = normalizeSearch(search);
+  const digits = search.replace(/\D/g, '');
+  const filtered = rows.filter(
+    (r) =>
+      matches(f.result, resultKey(r.result)) &&
+      (!q ||
+        (digits.length >= 3 && ((r.phone ?? '').includes(digits) || (r.id_number ?? '').includes(digits))) ||
+        normalizeSearch(`${r.customers?.first_name ?? ''} ${r.customers?.last_name ?? ''}`).includes(q) ||
+        String(r.orders?.number ?? '') === search.trim())
+  );
+  const seePrivate = hasPermission('customers_view_private');
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox value={search} onChange={setSearch} placeholder="טלפון, ת״ז, שם או מס׳ הזמנה..." />
+        <MultiSelect label="תוצאה" options={resultOptions} value={f.result} onChange={(result) => setF({ result })} />
+      </div>
+      <FilterStatus
+        active={!!search || f.result.length > 0}
+        shown={filtered.length}
+        total={rows.length}
+        noun="שיחות"
+        onClear={() => {
+          setSearch('');
+          setF({ result: [] });
+        }}
+      />
+      {filtered.length === 0 ? (
+        <EmptyState>{rows.length ? 'אין שיחות שמתאימות לסינון' : 'עדיין לא היו שיחות לקו.'}</EmptyState>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-slate-600">
+              <tr>
+                <th className="px-3 py-2.5 text-right">מתי</th>
+                <th className="px-3 py-2.5 text-right">טלפון</th>
+                <th className="px-3 py-2.5 text-right">תלמיד</th>
+                <th className="px-3 py-2.5 text-right">איך הסתיים</th>
+                <th className="px-3 py-2.5 text-right">שלב אחרון</th>
+                <th className="px-3 py-2.5 text-right">הזמנה</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.map((r) => {
+                const secs = r.ended_at ? Math.round((new Date(r.ended_at).getTime() - new Date(r.started_at).getTime()) / 1000) : null;
+                const key = resultKey(r.result);
+                return (
+                  <tr key={r.id}>
+                    <td className="px-3 py-2.5 whitespace-nowrap">
+                      {new Date(r.started_at).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                      {secs !== null && <div className="text-xs text-slate-400">{secs >= 60 ? `${Math.floor(secs / 60)} דק׳ ${secs % 60} שנ׳` : `${secs} שנ׳`}</div>}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <Protect permId="customers_view_contact">{r.phone && <PhoneLink phone={r.phone} />}</Protect>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {r.customers ? (
+                        <span className="font-medium">
+                          {r.customers.last_name} {r.customers.first_name}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">{r.id_number ? 'לא מזוהה' : '—'}</span>
+                      )}
+                      {r.id_number && <div className="text-xs text-slate-400">ת״ז {seePrivate ? r.id_number : `•••••${r.id_number.slice(-4)}`}</div>}
+                      {r.name_text && <div className="text-xs text-slate-500">אמר: {r.name_text}</div>}
+                      {r.name_recording && <div className="text-xs text-slate-500">הקלטת שם: {r.name_recording}</div>}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${RESULT_TONE[key] ?? 'bg-slate-100 text-slate-700'}`}>{resultLabel(r.result)}</span>
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-600">{STEP_LABELS[r.step] ?? r.step}</td>
+                    <td className="px-3 py-2.5">
+                      {r.orders ? (
+                        <Link href={`/orders/${r.orders.id}`} className="font-medium text-blue-700 hover:underline">
+                          {r.orders.number}
+                        </Link>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// הגדרות ונוסחים
+// ---------------------------------------------------------------------
+
+type SettingsRow = IvrMode & {
+  enabled: boolean;
+  office_phone: string | null;
+  transfer_phone: string | null;
+  transfer_synced_phone: string | null;
+  transfer_synced_at: string | null;
+  texts: Partial<Record<IvrTextKey, string>>;
+};
+
+function Choice<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      {options.map(([v, label]) => (
+        <label key={v} className={`flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 ring-1 ${value === v ? 'bg-blue-50 ring-blue-300' : 'ring-slate-200 hover:bg-slate-50'}`}>
+          <input type="radio" checked={value === v} onChange={() => onChange(v)} />
+          <span>{label}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function SettingsTab() {
+  const [st, setSt] = useState<SettingsRow | null>(null);
+  const [saved, setSaved] = useState<SettingsRow | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.from('ivr_settings').select('*').eq('id', 1).single();
+    if (error) return toast.error(dbErrorMessage(error.message));
+    const row = { ...(data as unknown as SettingsRow), texts: ((data?.texts ?? {}) as SettingsRow['texts']) };
+    setSt(row);
+    setSaved(row);
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    void supabase
+      .from('ivr_settings')
+      .select('*')
+      .eq('id', 1)
+      .single()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) return toast.error(dbErrorMessage(error.message));
+        const row = { ...(data as unknown as SettingsRow), texts: ((data?.texts ?? {}) as SettingsRow['texts']) };
+        setSt(row);
+        setSaved(row);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const groups = useMemo(() => {
+    const m = new Map<string, typeof IVR_TEXTS>();
+    for (const t of IVR_TEXTS) m.set(t.group, [...(m.get(t.group) ?? []), t]);
+    return [...m.entries()];
+  }, []);
+
+  if (!st || !saved) return <Spinner />;
+  const set = (patch: Partial<SettingsRow>) => setSt({ ...st, ...patch });
+  const setText = (k: IvrTextKey, v: string) => set({ texts: { ...st.texts, [k]: v } });
+  const resetText = (k: IvrTextKey) => {
+    const next = { ...st.texts };
+    delete next[k];
+    set({ texts: next });
+  };
+  const dirty = JSON.stringify(st) !== JSON.stringify(saved);
+  const digits = (p: string | null) => (p ?? '').replace(/\D/g, '');
+  const transferReady = !!digits(saved.transfer_phone) && digits(saved.transfer_phone) === digits(saved.transfer_synced_phone);
+
+  const save = async () => {
+    for (const p of [st.office_phone, st.transfer_phone]) {
+      if (p && !/^0\d{8,9}$/.test(digits(p))) return toast.error(`מספר הטלפון "${p}" לא תקין`);
+    }
+    // נשמרים רק נוסחים ששונו מברירת המחדל
+    const texts: Record<string, string> = {};
+    for (const [k, v] of Object.entries(st.texts)) {
+      const val = (v ?? '').trim();
+      if (val && val !== IVR_TEXT_DEFAULTS[k as IvrTextKey]) texts[k] = val;
+    }
+    setSaving(true);
+    const { error } = await supabase
+      .from('ivr_settings')
+      .update({
+        enabled: st.enabled,
+        office_phone: digits(st.office_phone) || null,
+        transfer_phone: digits(st.transfer_phone) || null,
+        unknown_mode: st.unknown_mode,
+        existing_mode: st.existing_mode,
+        help_mode: st.help_mode,
+        confirm_details: st.confirm_details,
+        ask_delivery: st.ask_delivery,
+        name_by_voice: st.name_by_voice,
+        max_tries: st.max_tries,
+        texts,
+      })
+      .eq('id', 1);
+    if (error) {
+      setSaving(false);
+      return toast.error(dbErrorMessage(error.message));
+    }
+    // מספר ההעברה השתנה – מעדכנים את השלוחה בימות המשיח
+    if (digits(st.transfer_phone) !== digits(saved.transfer_synced_phone)) {
+      try {
+        const r = await callServerApi<{ synced: boolean; reason?: string }>('/api/ivr/settings', { action: 'sync_transfer' });
+        if (r.synced) toast.success('ההגדרות נשמרו, ומספר ההעברה עודכן בימות המשיח');
+        else toast.info('ההגדרות נשמרו. מספר ההעברה עוד לא עודכן בימות המשיח – ראו ההסבר ליד המספר');
+      } catch (e) {
+        toast.error(`ההגדרות נשמרו, אבל עדכון ימות המשיח נכשל: ${(e as Error).message}`);
+      }
+    } else {
+      toast.success('ההגדרות נשמרו – ייכנסו לתוקף מהשיחה הבאה');
+    }
+    setSaving(false);
+    await load();
+  };
+
+  const markManual = async () => {
+    try {
+      await callServerApi('/api/ivr/settings', { action: 'mark_manual' });
+      toast.success('סומן שהמספר עודכן בימות המשיח – ההעברה פעילה');
+      await load();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  const transferOff = (mode: string) => mode === 'transfer' && !transferReady;
+
+  return (
+    <div className="space-y-5 pb-24">
+      {/* כללי */}
+      <section className="space-y-4 rounded-xl bg-white p-5 shadow-sm">
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <Settings2 className="h-5 w-5" /> כללי
+        </h2>
+        <label className="flex items-center gap-3 text-base">
+          <input type="checkbox" className="h-5 w-5" checked={st.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
+          הקו פעיל {!st.enabled && <span className="text-sm text-red-700">(כבוי – המתקשרים ישמעו את הודעת &quot;הקו סגור&quot;)</span>}
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="טלפון המשרד (מוקרא בהודעות)" hint="ריק = &quot;לבירורים אפשר לפנות למשרד&quot; בלי מספר">
+            <input className={inputClass} dir="ltr" inputMode="tel" value={st.office_phone ?? ''} onChange={(e) => set({ office_phone: e.target.value })} />
+          </Field>
+          <Field label="טלפון להעברת שיחה לנציג" hint="לאן מעבירים מתקשר כשבוחרים למטה &quot;העברה למשרד&quot;">
+            <input className={inputClass} dir="ltr" inputMode="tel" value={st.transfer_phone ?? ''} onChange={(e) => set({ transfer_phone: e.target.value })} />
+          </Field>
+        </div>
+        {digits(saved.transfer_phone) && (
+          <div className={`rounded-lg px-3 py-2 text-sm ${transferReady ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
+            {transferReady ? (
+              <>✓ העברת שיחות פעילה – למספר {saved.transfer_phone}</>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <span>
+                  המספר {saved.transfer_phone} עוד לא עודכן בשלוחת ההעברה בימות המשיח, ולכן בינתיים לא מעבירים שיחות (במקום זה מוקראת הפנייה
+                  למשרד).
+                </span>
+                <Button variant="secondary" onClick={markManual}>
+                  עדכנתי בימות המשיח בעצמי
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+        <Field label="כמה פעמים לנסות שוב אחרי הקשה שגויה">
+          <select className={`${inputClass} w-40`} value={st.max_tries} onChange={(e) => set({ max_tries: Number(e.target.value) })}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+        </Field>
+      </section>
+
+      {/* מה קורה בכל מצב */}
+      <section className="space-y-5 rounded-xl bg-white p-5 shadow-sm">
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <PhoneCall className="h-5 w-5" /> מה קורה בכל מצב
+        </h2>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div>
+            <div className="mb-2 font-semibold">תעודת זהות שלא נמצאת ברשימת התלמידים</div>
+            <Choice
+              value={st.unknown_mode}
+              onChange={(unknown_mode) => set({ unknown_mode })}
+              options={[
+                ['selfreg', 'רישום עצמי – בוחר מוסד, כיתה וספרים; ההזמנה ממתינה לאישור המשרד'],
+                ['office', 'הודעה שלא נמצא + הפנייה למשרד, וסיום'],
+                ['transfer', 'העברת השיחה לנציג'],
+              ]}
+            />
+            {transferOff(st.unknown_mode) && <p className="mt-1 text-xs text-amber-700">העברה תפעל רק אחרי שמספר ההעברה יעודכן בימות המשיח.</p>}
+          </div>
+          <div>
+            <div className="mb-2 font-semibold">לתלמיד כבר יש הזמנה</div>
+            <Choice
+              value={st.existing_mode}
+              onChange={(existing_mode) => set({ existing_mode })}
+              options={[
+                ['say', 'להקריא את מספר ההזמנה והסכום + הפנייה למשרד, וסיום'],
+                ['transfer', 'להקריא ולהעביר לנציג'],
+              ]}
+            />
+            {transferOff(st.existing_mode) && <p className="mt-1 text-xs text-amber-700">העברה תפעל רק אחרי שמספר ההעברה יעודכן בימות המשיח.</p>}
+          </div>
+          <div>
+            <div className="mb-2 font-semibold">הפרטים לא נכונים / יותר מדי טעויות הקשה</div>
+            <Choice
+              value={st.help_mode}
+              onChange={(help_mode) => set({ help_mode })}
+              options={[
+                ['say', 'הפנייה למשרד, וסיום'],
+                ['transfer', 'העברת השיחה לנציג'],
+              ]}
+            />
+            {transferOff(st.help_mode) && <p className="mt-1 text-xs text-amber-700">העברה תפעל רק אחרי שמספר ההעברה יעודכן בימות המשיח.</p>}
+          </div>
+          <div className="space-y-3">
+            <div className="font-semibold">תלמיד מזוהה</div>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="h-4 w-4" checked={st.confirm_details} onChange={(e) => set({ confirm_details: e.target.checked })} />
+              לשאול &quot;לאישור הפרטים הקישו 1&quot; לפני הספרים
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="h-4 w-4" checked={st.ask_delivery} onChange={(e) => set({ ask_delivery: e.target.checked })} />
+              לשאול על אופן המסירה (כשלמוסד יש יום מכירה). אחרת – תמיד איסוף עצמי
+            </label>
+            <div className="pt-1 font-semibold">שם התלמיד ברישום עצמי</div>
+            <Choice
+              value={st.name_by_voice ? 'voice' : 'record'}
+              onChange={(v) => set({ name_by_voice: v === 'voice' })}
+              options={[
+                ['record', 'הקלטה – המשרד מאזין ומשלים את הכרטיס'],
+                ['voice', 'זיהוי דיבור – השם נרשם כטקסט (דורש יחידות בימות המשיח)'],
+              ]}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* נוסחים */}
+      <section className="space-y-4 rounded-xl bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-bold">נוסחי ההקראה</h2>
+        <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+          <div className="mb-1 font-medium">שדות שאפשר לשלב בנוסח (בתוך סוגריים מסולסלים):</div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {Object.entries(IVR_VAR_HELP).map(([k, v]) => (
+              <span key={k}>
+                <code className="rounded bg-white px-1 text-blue-700">{`{${k}}`}</code> {v}
+              </span>
+            ))}
+          </div>
+          <div className="mt-2 text-xs text-slate-500">
+            נקודות, מקפים וגרשיים מוסרים אוטומטית מההקראה. ניקוד נשאר ועוזר להגייה. שדה ריק = הנוסח המקורי.
+          </div>
+        </div>
+        {groups.map(([group, items]) => (
+          <div key={group} className="space-y-3">
+            <h3 className="border-b border-slate-100 pb-1 font-semibold text-slate-700">{group}</h3>
+            {items.map((t) => {
+              const custom = st.texts[t.key] !== undefined && st.texts[t.key] !== t.def;
+              return (
+                <div key={t.key}>
+                  <div className="mb-1 flex items-center gap-2">
+                    <span className="text-sm font-medium">{t.label}</span>
+                    {custom && (
+                      <button type="button" onClick={() => resetText(t.key)} className="flex items-center gap-1 text-xs text-blue-700 hover:underline">
+                        <RotateCcw className="h-3 w-3" /> החזרה לנוסח המקורי
+                      </button>
+                    )}
+                  </div>
+                  <textarea
+                    className={`${inputClass} ${custom ? 'border-blue-400 bg-blue-50/40' : ''}`}
+                    rows={t.def.length > 70 ? 2 : 1}
+                    value={st.texts[t.key] ?? t.def}
+                    onChange={(e) => setText(t.key, e.target.value)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </section>
+
+      {/* שמירה קבועה בתחתית */}
+      <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg lg:right-60">
+        <div className="flex items-center gap-3">
+          <Button onClick={save} loading={saving} disabled={!dirty}>
+            <Save className="h-4 w-4" /> שמירת ההגדרות
+          </Button>
+          {dirty ? <span className="text-sm text-amber-700">יש שינויים שלא נשמרו</span> : <span className="text-sm text-slate-500">כל השינויים שמורים</span>}
+          {dirty && (
+            <Button variant="ghost" onClick={() => setSt(saved)}>
+              ביטול השינויים
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

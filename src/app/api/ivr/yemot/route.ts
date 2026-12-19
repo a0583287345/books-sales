@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { handleHangup, handleStep, type CallState, type Ctx, type Settings } from '@/lib/ivr/engine';
 import { sayAndHangup } from '@/lib/ivr/yemot';
+import { IVR_TEXT_DEFAULTS } from '@/lib/ivr/texts';
 import { queueAndSend, siteOrigin } from '@/lib/email/publicMail';
 import { isValidEmail } from '@/lib/email/templates';
 import { orderValues, type OrderValueSource } from '@/lib/email/orderValues';
@@ -45,7 +46,20 @@ async function readValues(request: Request): Promise<Record<string, string>> {
   return values;
 }
 
-const DEFAULT_SETTINGS: Settings = { enabled: true, name_by_voice: false, greeting: null, office_phone: null, closed_message: null };
+const DEFAULT_SETTINGS: Settings = {
+  enabled: true,
+  name_by_voice: false,
+  office_phone: null,
+  transfer_phone: null,
+  transfer_synced_phone: null,
+  texts: {},
+  unknown_mode: 'selfreg',
+  existing_mode: 'say',
+  help_mode: 'say',
+  confirm_details: true,
+  ask_delivery: true,
+  max_tries: 3,
+};
 
 async function handle(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -61,7 +75,7 @@ async function handle(request: Request): Promise<Response> {
   const { data: row } = await supabaseAdmin.from('ivr_calls').select('*').eq('call_id', callId).single();
   if (!row) return text(sayAndHangup([{ t: 'אירעה תקלה נא נסו שוב מאוחר יותר' }]));
   const { data: st } = await supabaseAdmin.from('ivr_settings').select('*').eq('id', 1).maybeSingle();
-  const settings: Settings = st ? { ...DEFAULT_SETTINGS, ...st } : DEFAULT_SETTINGS;
+  const settings: Settings = st ? ({ ...DEFAULT_SETTINGS, ...st, texts: (st.texts ?? {}) as Settings['texts'] } as Settings) : DEFAULT_SETTINGS;
 
   const stored = (row.state ?? {}) as unknown as Partial<CallState>;
   const ctx: Ctx = {
@@ -86,7 +100,7 @@ async function handle(request: Request): Promise<Response> {
     ctx.result = 'error';
     ctx.step = 'done';
     response = sayAndHangup([
-      { t: 'אירעה תקלה ולא ניתן להשלים את ההזמנה כרגע' },
+      { t: settings.texts?.error?.trim() || IVR_TEXT_DEFAULTS.error },
       ...(settings.office_phone ? [{ t: 'אפשר להתקשר למשרד במספר' }, { d: settings.office_phone }] : [{ t: 'נא נסו שוב מאוחר יותר' }]),
     ]);
   }
