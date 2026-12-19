@@ -144,34 +144,94 @@ export function booksImporter(books: Book[], suppliers: Supplier[], canCost: boo
 }
 
 // ---------------------------------------------------------------------
-// לקוחות (תלמידים) – מזהים לפי מספר לקוח, ואם אין – לפי טלפון + שם (אחים חולקים טלפון)
+// לקוחות (תלמידים) – מזהים לפי ת"ז, אחר כך מספר לקוח, ואחר כך טלפון + שם (אחים חולקים טלפון).
+// ת"ז, מוסד וכיתה – רשות (ייבוא חלקי מותר, גם מוסד בלי כיתה): מוסד/כיתה = רישום לשנה הנבחרת (רשימת התלמידים
+// שהקו הטלפוני מזהה). ת"ז נשמרת ב-customer_private (רק עם הרשאת צפייה בת"ז).
 // ---------------------------------------------------------------------
 type CustomerLite = { id: string; number: number; phone_digits: string | null; first_name: string; last_name: string };
-export function customersImporter(existing: CustomerLite[]): Importer {
+export type EnrollIy = { id: string; name: string; number: number; classes: { id: string; name: string }[] };
+export type CustomersImportCtx = {
+  yearId: string | null;
+  iys: EnrollIy[];
+  /** ת"ז (9 ספרות) → לקוח */
+  byIdNumber: Map<string, CustomerLite>;
+  canPrivate: boolean;
+  canEnroll: boolean;
+};
+
+function validId(d: string): boolean {
+  if (d.length < 5 || d.length > 9) return false;
+  const p = d.padStart(9, '0');
+  if (p === '000000000') return false;
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    const v = Number(p[i]) * (i % 2 === 0 ? 1 : 2);
+    sum += v > 9 ? v - 9 : v;
+  }
+  return sum % 10 === 0;
+}
+
+export function customersImporter(existing: CustomerLite[], ctx: CustomersImportCtx): Importer {
   const byNumber = new Map(existing.map((c) => [c.number, c]));
   const key = (d: string, first: string, last: string) => `${d}|${first.trim()}|${last.trim()}`;
   const byPhone = new Map<string, CustomerLite>();
   for (const c of existing)
     for (const d of (c.phone_digits ?? '').split(' ')) if (d.length >= 7) byPhone.set(key(d, c.first_name, c.last_name), c);
+  const iyByName = new Map(ctx.iys.map((i) => [norm(i.name), i]));
+  const iyByNumber = new Map(ctx.iys.map((i) => [String(i.number), i]));
   return {
     columns: [
       { header: 'מספר לקוח', example: '' },
       { header: 'שם משפחה', required: true, example: 'כהן' },
       { header: 'שם פרטי', required: true, example: 'אברהם' },
+      { header: 'תעודת זהות', aliases: ['ת"ז', 'ת.ז.', 'ת.ז', 'תז', 'ת״ז'], example: '' },
+      { header: 'מוסד', aliases: ['שם המוסד', 'מספר מוסד'], example: '' },
+      { header: 'כיתה', example: '' },
       { header: 'שם ההורה', example: 'יצחק כהן' },
       { header: 'טלפון', aliases: ['טלפון נייד'], example: '050-1234567' },
       { header: 'טלפון נוסף' },
       { header: 'אימייל' },
       { header: 'הערות' },
     ],
-    matchHint: 'כל שורה = תלמיד. תלמיד קיים מזוהה לפי "מספר לקוח" (ואם ריק – לפי טלפון + שם) ומתעדכן; אחרת נוצר תלמיד חדש. אחים עם אותו טלפון נשמרים בנפרד.',
+    matchHint:
+      'כל שורה = תלמיד. תלמיד קיים מזוהה לפי תעודת זהות, ואם אין – לפי "מספר לקוח" ואחר כך טלפון + שם, ומתעדכן; אחרת נוצר תלמיד חדש. ' +
+      'תעודת זהות, מוסד וכיתה – רשות (אפשר מוסד בלי כיתה). מוסד וכיתה = רישום התלמיד לשנה הנבחרת, כדי שהקו הטלפוני יזהה אותו.',
     importRow: async (r) => {
       const num = cellNumber(r['מספר לקוח']);
       const phone = cellText(r['טלפון']);
       const first = cellText(r['שם פרטי'])!;
       const last = cellText(r['שם משפחה'])!;
+      const idRaw = digits(cellText(r['תעודת זהות']));
+      const instRaw = cellText(r['מוסד']);
+      const clsRaw = cellText(r['כיתה']);
+
+      // בדיקות לפני שמירה
+      let idn: string | null = null;
+      if (idRaw) {
+        if (!ctx.canPrivate) return fail('אין הרשאה לשמור תעודת זהות');
+        if (!validId(idRaw)) return fail(`תעודת זהות לא תקינה: ${idRaw}`);
+        idn = idRaw.padStart(9, '0');
+      }
+      let iy: EnrollIy | undefined;
+      let clsId: string | null = null;
+      if (instRaw) {
+        if (!ctx.canEnroll) return fail('אין הרשאה לרשום תלמידים למוסדות');
+        if (!ctx.yearId) return fail('לא נבחרה שנת לימודים');
+        iy = iyByNumber.get(String(cellNumber(instRaw) ?? '')) ?? iyByName.get(norm(instRaw));
+        if (!iy) return fail(`המוסד "${instRaw}" לא נמצא בשנה הנבחרת`);
+        if (clsRaw) {
+          const c = iy.classes.find((x) => norm(x.name) === norm(clsRaw));
+          if (!c) return fail(`הכיתה "${clsRaw}" לא נמצאה ב${iy.name}`);
+          clsId = c.id;
+        }
+      } else if (clsRaw) {
+        return fail('יש כיתה בלי מוסד');
+      }
+
       const found =
-        (num && byNumber.get(num)) || (digits(phone).length >= 7 ? byPhone.get(key(digits(phone), first, last)) : undefined);
+        (idn && ctx.byIdNumber.get(idn)) ||
+        (num && byNumber.get(num)) ||
+        (digits(phone).length >= 7 ? byPhone.get(key(digits(phone), first, last)) : undefined);
       const payload = {
         first_name: first,
         last_name: last,
@@ -182,15 +242,37 @@ export function customersImporter(existing: CustomerLite[]): Importer {
         notes: cellText(r['הערות']),
         ...(num && !found ? { number: num } : {}),
       };
+      let customerId: string;
+      let status: 'created' | 'updated';
       if (found) {
         const { error } = await supabase.from('customers').update(payload).eq('id', found.id);
-        return error ? fail(dbErrorMessage(error.message)) : { status: 'updated' };
+        if (error) return fail(dbErrorMessage(error.message));
+        customerId = found.id;
+        status = 'updated';
+      } else {
+        const { data, error } = await supabase
+          .from('customers')
+          .insert({ ...payload, source: iy ? 'enrollment' : 'import' })
+          .select('id, number, phone_digits, first_name, last_name')
+          .single();
+        if (error) return fail(dbErrorMessage(error.message));
+        byNumber.set(data.number, data);
+        if (digits(phone).length >= 7) byPhone.set(key(digits(phone), first, last), data);
+        if (idn) ctx.byIdNumber.set(idn, data);
+        customerId = data.id;
+        status = 'created';
       }
-      const { data, error } = await supabase.from('customers').insert({ ...payload, source: 'import' }).select('id, number, phone_digits, first_name, last_name').single();
-      if (error) return fail(dbErrorMessage(error.message));
-      byNumber.set(data.number, data);
-      if (digits(phone).length >= 7) byPhone.set(key(digits(phone), first, last), data);
-      return { status: 'created' };
+      if (idn) {
+        const { error } = await supabase.from('customer_private').upsert({ customer_id: customerId, id_number: idn });
+        if (error) return fail(`התלמיד נשמר, אבל תעודת הזהות לא: ${dbErrorMessage(error.message)}`);
+      }
+      if (iy && ctx.yearId) {
+        const { error } = await supabase
+          .from('student_enrollments')
+          .upsert({ customer_id: customerId, year_id: ctx.yearId, institution_year_id: iy.id, class_id: clsId }, { onConflict: 'customer_id,year_id' });
+        if (error) return fail(`התלמיד נשמר, אבל הרישום למוסד לא: ${dbErrorMessage(error.message)}`);
+      }
+      return { status };
     },
   };
 }

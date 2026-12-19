@@ -71,6 +71,8 @@ const RESULT_LABELS: Record<string, string> = {
   pending: 'נקלטה – ממתינה לאישור',
   hangup_saved: 'נותק באמצע – נשמר כממתינה',
   existing: 'כבר יש הזמנה',
+  change_requested: 'ביקש שינוי בהזמנה (לאישור)',
+  cancel_requested: 'ביקש לבטל את ההזמנה (לאישור)',
   not_found: 'לא ברשימת התלמידים',
   wrong_details: 'אמר שהפרטים לא נכונים',
   invalid: 'יותר מדי טעויות הקשה',
@@ -89,6 +91,8 @@ const RESULT_TONE: Record<string, string> = {
   ordered: 'bg-emerald-100 text-emerald-800',
   pending: 'bg-blue-100 text-blue-800',
   hangup_saved: 'bg-amber-100 text-amber-800',
+  change_requested: 'bg-blue-100 text-blue-800',
+  cancel_requested: 'bg-amber-100 text-amber-800',
   error: 'bg-red-100 text-red-800',
   invalid: 'bg-red-50 text-red-700',
   transfer: 'bg-violet-100 text-violet-800',
@@ -108,6 +112,10 @@ const STEP_LABELS: Record<string, string> = {
   name: 'הקלטת שם',
   summary: 'סיכום ואישור',
   empty: 'לא נבחרו ספרים',
+  existing_menu: 'תפריט הזמנה קיימת',
+  edit_item: 'עריכת הזמנה',
+  edit_summary: 'סיכום בקשת השינוי',
+  cancel_confirm: 'אישור ביטול ההזמנה',
   done: 'הסתיים',
 };
 
@@ -471,6 +479,7 @@ function SettingsTab() {
               value={st.existing_mode}
               onChange={(existing_mode) => set({ existing_mode })}
               options={[
+                ['edit', 'לאפשר: שמיעת ההזמנה, עריכה (כל הרשימה ברצף) או ביטול – נשלח כבקשת שינוי לאישור המשרד'],
                 ['say', 'להקריא את מספר ההזמנה והסכום + הפנייה למשרד, וסיום'],
                 ['transfer', 'להקריא ולהעביר לנציג'],
               ]}

@@ -138,7 +138,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { id: 'emails_view', label: 'צפייה ביומן המיילים', kind: 'view' },
       { id: 'email_settings', label: 'הגדרות מייל: חשבון Gmail, סיסמת אפליקציה ותבניות', kind: 'action' },
       { id: 'online_links_manage', label: 'ניהול קישורי הזמנה להורים (הפעלה, כיבוי, קוד חדש)', kind: 'action' },
-      { id: 'online_changes_approve', label: 'אישור או דחייה של בקשות שינוי מהקישור', kind: 'action' },
+      { id: 'online_changes_approve', label: 'אישור או דחייה של בקשות שינוי (מהקישור או מהקו הטלפוני)', kind: 'action' },
     ],
   },
   {

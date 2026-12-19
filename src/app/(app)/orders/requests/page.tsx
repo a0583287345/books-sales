@@ -36,6 +36,7 @@ type Req = {
   delivery_method: DeliveryMethod | null;
   cancel_order: boolean;
   note: string | null;
+  source: 'online' | 'phone';
   created_at: string;
   decided_at: string | null;
   decided_by_name: string | null;
@@ -60,7 +61,7 @@ async function fetchRequests(yearId: string, showDone: boolean): Promise<Row[]> 
   let q = supabase
     .from('online_change_requests')
     .select(
-      `id, order_id, status, add_books, remove_books, delivery_method, cancel_order, note, created_at, decided_at, decided_by_name, decision_reason,
+      `id, order_id, status, add_books, remove_books, delivery_method, cancel_order, note, source, created_at, decided_at, decided_by_name, decision_reason,
        orders!inner(number, student_name, class_id, total, status, delivery_method, year_id, classes(name), institution_years(institutions(name)))`
     )
     .eq('orders.year_id', yearId)
@@ -141,7 +142,7 @@ function RequestsScreen() {
       <Link href="/orders" className="mb-2 inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">
         <ArrowRight className="h-4 w-4" /> להזמנות
       </Link>
-      <PageHeader title={`בקשות שינוי מהקישור – ${year.name}`}>
+      <PageHeader title={`בקשות שינוי – ${year.name}`}>
         <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
           <button type="button" onClick={() => setShowDone(false)} className={`rounded-md px-3 py-1.5 ${!showDone ? 'bg-blue-600 text-white' : ''}`}>
             ממתינות
@@ -152,7 +153,7 @@ function RequestsScreen() {
         </div>
       </PageHeader>
       <p className="mb-3 text-sm text-slate-500">
-        הורים מבקשים שינוי מקישור הצפייה בהזמנה (שבמייל האישור). ההזמנה לא משתנה עד האישור; האישור מבצע את השינוי לפי הכללים
+        הורים מבקשים שינוי מקישור הצפייה בהזמנה (שבמייל האישור) או בקו הטלפוני. ההזמנה לא משתנה עד האישור; האישור מבצע את השינוי לפי הכללים
         הרגילים (מחירים מרשימת הכיתה, מועד ביטול, ספרים שכבר נארזו). ההורה מקבל מייל על ההחלטה.
       </p>
 
@@ -171,6 +172,9 @@ function RequestsScreen() {
                 {r.orders && <OrderStatusBadge status={r.orders.status} />}
                 <span className="text-slate-700">
                   {r.orders?.student_name} · {r.orders?.institution_years?.institutions?.name} / {r.orders?.classes?.name}
+                </span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.source === 'phone' ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-700'}`}>
+                  {r.source === 'phone' ? 'מהקו הטלפוני' : 'מהקישור'}
                 </span>
                 <span className="mr-auto text-xs text-slate-400">
                   {new Date(r.created_at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}

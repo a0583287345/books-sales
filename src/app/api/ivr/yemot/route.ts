@@ -54,7 +54,7 @@ const DEFAULT_SETTINGS: Settings = {
   transfer_synced_phone: null,
   texts: {},
   unknown_mode: 'selfreg',
-  existing_mode: 'say',
+  existing_mode: 'edit',
   help_mode: 'say',
   confirm_details: true,
   ask_delivery: true,

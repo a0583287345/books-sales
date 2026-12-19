@@ -110,6 +110,8 @@
 - מסך `phone-line/page.tsx`: יומן שיחות + הגדרות (`ivr_settings`: מצבים, טלפונים, `texts` = נוסחים). כל משפט בשיחה דרך
   `say(ctx, key, vars)` ב-engine – נוסח חדש = מפתח חדש ב-`lib/ivr/texts.ts`. העברה לנציג = `go_to_folder=/8` (שלוחת routing),
   מעודכנת מ-`/api/ivr/settings` (`YEMOT_API_TOKEN`); פעילה רק כש-`transfer_synced_phone` = `transfer_phone`
+- הזמנה קיימת (`existing_mode = edit`): עריכה ברשימה רציפה → `ivr_request_change` = בקשת שינוי (`online_change_requests.source = phone`)
+  שמאושרת במסך `orders/requests` כמו בקשה מהקישור. רשימת התלמידים = `student_enrollments`, נערכת בכרטיס הלקוח ובייבוא הלקוחות
 - בדיקה מקומית: הדמיית בקשות של ימות המשיח (ApiCallId, ApiPhone, הערך vN שנשאל) מול `next dev` עם `YEMOT_SECRET`
 
 ## הרשאות (במסד)

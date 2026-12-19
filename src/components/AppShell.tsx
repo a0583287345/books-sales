@@ -129,7 +129,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Icon className="w-5 h-5 shrink-0" />
         <span className="flex-1">{item.label}</span>
         {item.href === '/orders' && pendingChanges > 0 && (
-          <span className="rounded-full bg-amber-500 px-1.5 text-xs font-bold text-white" title="בקשות שינוי מהקישור שממתינות לאישור">
+          <span className="rounded-full bg-amber-500 px-1.5 text-xs font-bold text-white" title="בקשות שינוי (מהקישור או מהטלפון) שממתינות לאישור">
             {pendingChanges}
           </span>
         )}

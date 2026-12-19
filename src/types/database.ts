@@ -1184,6 +1184,7 @@ export type Database = {
           order_id: string
           received_emailed: boolean
           remove_books: string[]
+          source: string
           status: string
           updated_at: string
         }
@@ -1203,6 +1204,7 @@ export type Database = {
           order_id: string
           received_emailed?: boolean
           remove_books?: string[]
+          source?: string
           status?: string
           updated_at?: string
         }
@@ -1221,6 +1223,7 @@ export type Database = {
           order_id?: string
           received_emailed?: boolean
           remove_books?: string[]
+          source?: string
           status?: string
           updated_at?: string
         }
@@ -2626,6 +2629,26 @@ export type Database = {
           number: number
           sale_day: string
         }[]
+      }
+      ivr_order_items: {
+        Args: { p_order: string }
+        Returns: {
+          book_id: string
+          can_remove: boolean
+          name: string
+          price: number
+          reason: string
+        }[]
+      }
+      ivr_request_change: {
+        Args: {
+          p_add: string[]
+          p_cancel: boolean
+          p_customer: string
+          p_order: string
+          p_remove: string[]
+        }
+        Returns: Json
       }
       ivr_save_order: {
         Args: {

@@ -100,6 +100,7 @@ export const PUBLIC_STATUS_LABELS: Record<string, string> = {
   approved: 'התקבלה',
   processing: 'בטיפול',
   preparing: 'בהכנה',
+  partial: 'מוכנה חלקית',
   ready: 'מוכנה לאיסוף',
   sent: 'הועברה ליום המכירה',
   delivered: 'נמסרה',

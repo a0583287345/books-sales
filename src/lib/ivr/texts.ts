@@ -18,6 +18,21 @@ export type IvrTextKey =
   | 'not_found_office'
   | 'existing'
   | 'resume'
+  | 'existing_menu'
+  | 'existing_locked'
+  | 'order_items_intro'
+  | 'order_total'
+  | 'edit_intro'
+  | 'edit_item_ordered'
+  | 'edit_item_locked'
+  | 'edit_item_new'
+  | 'edit_removed'
+  | 'edit_summary'
+  | 'edit_no_changes'
+  | 'edit_sent'
+  | 'cancel_confirm'
+  | 'cancel_sent'
+  | 'cannot_cancel'
   | 'resume_confirmed'
   | 'resume_pending'
   | 'sale_not_open'
@@ -80,6 +95,56 @@ export const IVR_TEXTS: IvrTextDef[] = [
     label: 'כבר יש הזמנה',
     def: 'לתלמיד {תלמיד} כבר קיימת הזמנה מספר {מספר_הזמנה} בסך {סכום}. לשינויים בהזמנה',
     vars: ['תלמיד', 'מספר_הזמנה', 'סכום'],
+  },
+  {
+    key: 'existing_menu',
+    group: 'הזמנה קיימת',
+    label: 'יש הזמנה – תפריט (כשההגדרה היא "לאפשר עריכה")',
+    def: 'לתלמיד {תלמיד} יש הזמנה מספר {מספר_הזמנה} עם {מספר_ספרים} ספרים בסך {סכום}. לשמיעת ההזמנה הקישו 1, לעריכת ההזמנה הקישו 2, לביטול כל ההזמנה הקישו 3, לסיום הקישו 9',
+    vars: ['תלמיד', 'מספר_הזמנה', 'מספר_ספרים', 'סכום'],
+  },
+  { key: 'existing_locked', group: 'הזמנה קיימת', label: 'ההזמנה כבר נעולה לשינויים', def: 'ההזמנה כבר נעולה לשינויים' },
+  { key: 'order_items_intro', group: 'הזמנה קיימת', label: 'לפני הקראת הספרים שבהזמנה', def: 'הספרים בהזמנה' },
+  { key: 'order_total', group: 'הזמנה קיימת', label: 'סכום ההזמנה (אחרי ההקראה)', def: 'סך הכל {סכום}', vars: ['סכום'] },
+  { key: 'edit_intro', group: 'עריכת הזמנה', label: 'תחילת העריכה', def: 'עריכת ההזמנה. עוברים על כל רשימת הספרים' },
+  {
+    key: 'edit_item_ordered',
+    group: 'עריכת הזמנה',
+    label: 'ספר שכבר מוזמן',
+    def: '{ספר} {מחיר}, מוזמן. לביטול ספר זה הקישו 1, לספר הבא הקישו 2',
+    vars: ['ספר', 'מחיר'],
+  },
+  {
+    key: 'edit_item_locked',
+    group: 'עריכת הזמנה',
+    label: 'ספר מוזמן שאי אפשר לבטל (ארוז / עבר המועד)',
+    def: '{ספר}, מוזמן ולא ניתן לבטל אותו',
+    vars: ['ספר'],
+  },
+  {
+    key: 'edit_item_new',
+    group: 'עריכת הזמנה',
+    label: 'ספר שלא מוזמן',
+    def: '{ספר} {מחיר}. להוספה הקישו 3, לספר הבא הקישו 2',
+    vars: ['ספר', 'מחיר'],
+  },
+  { key: 'edit_removed', group: 'עריכת הזמנה', label: 'אחרי סימון ביטול ספר', def: 'יבוטל' },
+  {
+    key: 'edit_summary',
+    group: 'עריכת הזמנה',
+    label: 'סיכום הבקשה',
+    def: 'ביקשתם להוסיף {הוספות} ולבטל {ביטולים} ספרים. הסכום החדש יהיה {סכום}. לשליחת הבקשה למשרד הקישו 1, לעריכה מחדש הקישו 2, ליציאה בלי שינוי הקישו 9',
+    vars: ['הוספות', 'ביטולים', 'סכום'],
+  },
+  { key: 'edit_no_changes', group: 'עריכת הזמנה', label: 'לא סומנו שינויים', def: 'לא סומנו שינויים' },
+  { key: 'edit_sent', group: 'עריכת הזמנה', label: 'הבקשה נשלחה', def: 'הבקשה התקבלה ותטופל על ידי המשרד. תודה ולהתראות' },
+  { key: 'cancel_confirm', group: 'עריכת הזמנה', label: 'אישור ביטול כל ההזמנה', def: 'לאישור בקשה לביטול כל ההזמנה הקישו 1, לחזרה הקישו 2' },
+  { key: 'cancel_sent', group: 'עריכת הזמנה', label: 'בקשת הביטול נשלחה', def: 'בקשת הביטול התקבלה ותטופל על ידי המשרד. תודה ולהתראות' },
+  {
+    key: 'cannot_cancel',
+    group: 'עריכת הזמנה',
+    label: 'אי אפשר לבטל את ההזמנה',
+    def: 'לא ניתן לבטל את ההזמנה, כי חלק מהספרים כבר ארוזים או שעבר המועד לביטול',
   },
   {
     key: 'resume',
@@ -183,6 +248,8 @@ export const IVR_NUMBER_VARS: Record<string, 'n' | 'd' | 'money'> = {
   סכום: 'money',
   מחיר: 'money',
   מספר_ספרים: 'n',
+  הוספות: 'n',
+  ביטולים: 'n',
   טלפון_משרד: 'd',
 };
 
@@ -196,12 +263,14 @@ export const IVR_VAR_HELP: Record<string, string> = {
   מספר_הזמנה: 'מספר ההזמנה, ספרה ספרה',
   מספר_ספרים: 'כמה ספרים',
   מסירה: '"קבלה ביום המכירה במוסד" / "איסוף עצמי"',
+  הוספות: 'כמה ספרים ביקשו להוסיף',
+  ביטולים: 'כמה ספרים ביקשו לבטל',
   טלפון_משרד: 'טלפון המשרד מההגדרות, ספרה ספרה',
 };
 
 export type IvrMode = {
   unknown_mode: 'selfreg' | 'office' | 'transfer';
-  existing_mode: 'say' | 'transfer';
+  existing_mode: 'say' | 'edit' | 'transfer';
   help_mode: 'say' | 'transfer';
   confirm_details: boolean;
   ask_delivery: boolean;

@@ -16,6 +16,8 @@ import { IVR_NUMBER_VARS, IVR_TEXT_DEFAULTS, IVR_TRANSFER_FOLDER, type IvrMode, 
 // =====================================================================
 
 type Book = { id: string; name: string; price: number; qty: number };
+/** שורה בעריכת הזמנה קיימת: ספר מוזמן (אפשר/אי אפשר לבטל) או ספר מהרשימה שלא הוזמן */
+type EditItem = { id: string; name: string; price: number; ordered: boolean; canRemove: boolean };
 type Opt = { id: string; label: string };
 
 export type CallState = {
@@ -43,6 +45,9 @@ export type CallState = {
   pendingOrder?: { id: string; number: number; total: number; items: number };
   replaceOrder?: string;
   saved?: boolean;
+  /** הזמנה קיימת (מצב "לאפשר עריכה") */
+  existing?: { id: string; number: number; total: number; items: number; classId: string };
+  edit?: { list: EditItem[]; idx: number; add: string[]; remove: string[] };
 };
 
 export type Settings = IvrMode & {
@@ -179,7 +184,7 @@ async function onId(ctx: Ctx, input: string): Promise<string> {
     year_id: string | null;
     customer: { id: string; first_name: string; last_name: string; email: string | null } | null;
     enrollment: { iy_id: string; inst_name: string; class_id: string | null; class_name: string | null; state: string; sale_day: string | null } | null;
-    orders: { id: string; number: number; status: string; source: string; total: number; items: number; has_bags: boolean }[];
+    orders: { id: string; number: number; status: string; source: string; total: number; items: number; has_bags: boolean; class_id: string; iy_id: string }[];
   };
   if (!r.year_id) return toOffice(ctx, say(ctx, 'closed'), 'closed');
   s.customerId = r.customer?.id ?? null;
@@ -190,6 +195,7 @@ async function onId(ctx: Ctx, input: string): Promise<string> {
   const pendingPhone = r.orders.find((o) => o.status === 'pending' && o.source === 'phone' && !o.has_bags);
   const other = r.orders.find((o) => o !== pendingPhone);
   if (other) {
+    if (ctx.settings.existing_mode === 'edit') return startExisting(ctx, other);
     return toOffice(
       ctx,
       say(ctx, 'existing', { תלמיד: s.studentName, מספר_הזמנה: other.number, סכום: Number(other.total) }),
@@ -225,6 +231,110 @@ async function onId(ctx: Ctx, input: string): Promise<string> {
   if (ctx.settings.unknown_mode === 'transfer' && canTransfer(ctx)) return transfer(ctx, say(ctx, 'not_found_office'), 'not_found');
   if (ctx.settings.unknown_mode !== 'selfreg') return toOffice(ctx, say(ctx, 'not_found_office'), 'not_found');
   return askMenu(ctx, 'selfreg', say(ctx, 'not_found'), ['1', '2']);
+}
+
+// ---------- הזמנה קיימת: שמיעה / עריכה ברשימה רציפה / ביטול → בקשת שינוי למשרד ----------
+async function startExisting(
+  ctx: Ctx,
+  o: { id: string; number: number; status: string; total: number; items: number; class_id: string; iy_id: string }
+): Promise<string> {
+  const s = ctx.state;
+  const { data: state } = await supabaseAdmin.rpc('ivr_iy_state', { p_iy: o.iy_id });
+  const existingParts = say(ctx, 'existing', { תלמיד: s.studentName, מספר_הזמנה: o.number, סכום: Number(o.total) });
+  if (o.status === 'delivered' || state !== 'ok') return toOffice(ctx, [...existingParts, ...say(ctx, 'existing_locked')], 'existing');
+  s.existing = { id: o.id, number: o.number, total: Number(o.total), items: o.items, classId: o.class_id };
+  return askExistingMenu(ctx);
+}
+
+function askExistingMenu(ctx: Ctx, before: Part[] = []): string {
+  const e = ctx.state.existing!;
+  return askMenu(
+    ctx,
+    'existing_menu',
+    say(ctx, 'existing_menu', { תלמיד: ctx.state.studentName, מספר_הזמנה: e.number, מספר_ספרים: e.items, סכום: e.total }),
+    ['1', '2', '3', '9'],
+    before
+  );
+}
+
+async function orderItems(orderId: string) {
+  const { data, error } = await supabaseAdmin.rpc('ivr_order_items', { p_order: orderId });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as { book_id: string; name: string; price: number; can_remove: boolean; reason: string | null }[];
+}
+
+async function startEdit(ctx: Ctx): Promise<string> {
+  const s = ctx.state;
+  const e = s.existing!;
+  const [items, { data: cls }] = await Promise.all([orderItems(e.id), supabaseAdmin.rpc('ivr_class_books', { p_class: e.classId })]);
+  const classRows = (cls ?? []) as { book_id: string; name: string; price: number; qty: number }[];
+  const { data: spoken } = classRows.length
+    ? await supabaseAdmin.from('books').select('id, spoken_name').in('id', classRows.map((b) => b.book_id))
+    : { data: [] };
+  const sayName = new Map((spoken ?? []).map((x) => [x.id, x.spoken_name]));
+  const ordered = new Map(items.map((i) => [i.book_id, i]));
+  // לפי סדר רשימת הכיתה; ספר מוזמן שכבר לא ברשימה – בסוף
+  const list: EditItem[] = classRows.map((b) => {
+    const oi = ordered.get(b.book_id);
+    return oi
+      ? { id: b.book_id, name: oi.name, price: Number(oi.price), ordered: true, canRemove: oi.can_remove }
+      : { id: b.book_id, name: sayName.get(b.book_id)?.trim() || b.name, price: Number(b.price) * b.qty, ordered: false, canRemove: false };
+  });
+  for (const oi of items)
+    if (!classRows.some((b) => b.book_id === oi.book_id))
+      list.push({ id: oi.book_id, name: oi.name, price: Number(oi.price), ordered: true, canRemove: oi.can_remove });
+  s.edit = { list, idx: 0, add: [], remove: [] };
+  s.tries = 0;
+  return nextEditItem(ctx, say(ctx, 'edit_intro'));
+}
+
+function nextEditItem(ctx: Ctx, before: Part[] = []): string {
+  const ed = ctx.state.edit!;
+  const parts = [...before];
+  // ספר מוזמן שאי אפשר לבטל – רק מקריאים וממשיכים
+  while (ed.idx < ed.list.length && ed.list[ed.idx].ordered && !ed.list[ed.idx].canRemove) {
+    parts.push(...say(ctx, 'edit_item_locked', { ספר: ed.list[ed.idx].name }));
+    ed.idx += 1;
+  }
+  if (ed.idx >= ed.list.length) return editSummary(ctx, parts);
+  const it = ed.list[ed.idx];
+  return it.ordered
+    ? askMenu(ctx, 'edit_item', say(ctx, 'edit_item_ordered', { ספר: it.name, מחיר: it.price }), ['1', '2'], parts)
+    : askMenu(ctx, 'edit_item', say(ctx, 'edit_item_new', { ספר: it.name, מחיר: it.price }), ['2', '3'], parts);
+}
+
+function editSummary(ctx: Ctx, before: Part[] = []): string {
+  const s = ctx.state;
+  const ed = s.edit!;
+  if (!ed.add.length && !ed.remove.length) return askExistingMenu(ctx, [...before, ...say(ctx, 'edit_no_changes')]);
+  const price = (id: string) => ed.list.find((x) => x.id === id)?.price ?? 0;
+  const total = s.existing!.total + ed.add.reduce((x, id) => x + price(id), 0) - ed.remove.reduce((x, id) => x + price(id), 0);
+  return askMenu(
+    ctx,
+    'edit_summary',
+    say(ctx, 'edit_summary', { הוספות: ed.add.length, ביטולים: ed.remove.length, סכום: Math.max(total, 0) }),
+    ['1', '2', '9'],
+    before
+  );
+}
+
+async function sendChange(ctx: Ctx, cancel: boolean): Promise<string> {
+  const s = ctx.state;
+  const e = s.existing!;
+  const { data, error } = await supabaseAdmin.rpc('ivr_request_change', {
+    p_order: e.id,
+    p_customer: s.customerId!,
+    p_add: cancel ? [] : s.edit?.add ?? [],
+    p_remove: cancel ? [] : s.edit?.remove ?? [],
+    p_cancel: cancel,
+  });
+  if (error) throw new Error(error.message);
+  const r = data as unknown as { ok: boolean; reason?: string };
+  ctx.orderId = e.id;
+  if (r.ok) return bye(ctx, say(ctx, cancel ? 'cancel_sent' : 'edit_sent'), cancel ? 'cancel_requested' : 'change_requested');
+  if (r.reason === 'cannot_cancel') return toOffice(ctx, say(ctx, 'cannot_cancel'), 'existing', ctx.settings.help_mode);
+  if (r.reason === 'locked') return toOffice(ctx, say(ctx, 'existing_locked'), 'existing', ctx.settings.help_mode);
+  return toOffice(ctx, say(ctx, 'error'), 'error', ctx.settings.help_mode);
 }
 
 function askResume(ctx: Ctx): string {
@@ -428,6 +538,46 @@ export async function handleStep(ctx: Ctx, input: string | undefined): Promise<s
   switch (ctx.step) {
     case 'id':
       return onId(ctx, input);
+    case 'existing_menu': {
+      s.tries = 0;
+      if (input === '1') {
+        const items = await orderItems(s.existing!.id);
+        const parts: Part[] = say(ctx, 'order_items_intro');
+        for (const it of items) parts.push({ t: it.name }, ...money(Number(it.price)));
+        parts.push(...say(ctx, 'order_total', { סכום: s.existing!.total }));
+        return askExistingMenu(ctx, parts);
+      }
+      if (input === '2') return startEdit(ctx);
+      if (input === '3') return askMenu(ctx, 'cancel_confirm', say(ctx, 'cancel_confirm'), ['1', '2']);
+      if (input === '9') return bye(ctx, say(ctx, 'bye'), 'existing');
+      return retry(ctx, () => repeat(ctx));
+    }
+    case 'cancel_confirm':
+      if (input === '1') return sendChange(ctx, true);
+      if (input === '2') return askExistingMenu(ctx);
+      return retry(ctx, () => repeat(ctx));
+    case 'edit_item': {
+      const ed = s.edit!;
+      const it = ed.list[ed.idx];
+      const ok = it.ordered ? input === '1' || input === '2' : input === '2' || input === '3';
+      if (!ok) return retry(ctx, () => repeat(ctx));
+      let note: Part[] = [];
+      if (it.ordered && input === '1') {
+        ed.remove.push(it.id);
+        note = say(ctx, 'edit_removed');
+      } else if (!it.ordered && input === '3') {
+        ed.add.push(it.id);
+        note = say(ctx, 'book_added');
+      }
+      ed.idx += 1;
+      s.tries = 0;
+      return nextEditItem(ctx, note);
+    }
+    case 'edit_summary':
+      if (input === '1') return sendChange(ctx, false);
+      if (input === '2') return startEdit(ctx);
+      if (input === '9') return bye(ctx, say(ctx, 'bye'), 'existing');
+      return retry(ctx, () => repeat(ctx));
     case 'confirm_student':
       if (input === '2') return toOffice(ctx, say(ctx, 'wrong_details'), 'wrong_details', ctx.settings.help_mode);
       s.tries = 0;
@@ -527,6 +677,14 @@ function repeat(ctx: Ctx): string {
       return askMenu(ctx, 'selfreg', say(ctx, 'not_found'), ['1', '2']);
     case 'resume':
       return askResume(ctx);
+    case 'existing_menu':
+      return askExistingMenu(ctx);
+    case 'cancel_confirm':
+      return askMenu(ctx, 'cancel_confirm', say(ctx, 'cancel_confirm'), ['1', '2']);
+    case 'edit_item':
+      return nextEditItem(ctx);
+    case 'edit_summary':
+      return editSummary(ctx);
     default:
       return askId(ctx);
   }
