@@ -39,6 +39,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ synced: true, manual: true });
   }
 
+  if (body.action === 'check') {
+    // בדיקת המפתח בלי לשנות כלום: פרטי החשבון בימות המשיח
+    const apiToken = process.env.YEMOT_API_TOKEN;
+    if (!apiToken) return NextResponse.json({ ok: false, reason: 'no_token' });
+    try {
+      const res = await fetch(`https://www.call2all.co.il/ym/api/GetSession?token=${encodeURIComponent(apiToken)}`);
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (data.responseStatus !== 'OK') return NextResponse.json({ ok: false, reason: 'rejected', message: String(data.message ?? res.status) });
+      return NextResponse.json({ ok: true, units: data.units ?? null, username: data.username ?? null });
+    } catch {
+      return NextResponse.json({ ok: false, reason: 'network' });
+    }
+  }
+
   if (body.action !== 'sync_transfer') return fail('פעולה לא מוכרת');
   if (phone && !/^0\d{8,9}$/.test(phone)) return fail('מספר הטלפון להעברה לא תקין');
 

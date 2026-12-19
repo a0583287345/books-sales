@@ -384,6 +384,18 @@ function SettingsTab() {
 
   const transferOff = (mode: string) => mode === 'transfer' && !transferReady;
 
+  const checkYemot = async () => {
+    try {
+      const r = await callServerApi<{ ok: boolean; reason?: string; message?: string; units?: unknown; username?: unknown }>('/api/ivr/settings', { action: 'check' });
+      if (r.ok) toast.success(`החיבור לימות המשיח תקין${r.username ? ` – מערכת ${String(r.username)}` : ''}${r.units !== null && r.units !== undefined ? ` · יחידות: ${String(r.units)}` : ''}`);
+      else if (r.reason === 'no_token') toast.error('לא הוגדר מפתח API של ימות המשיח (YEMOT_API_TOKEN ב-Vercel)');
+      else if (r.reason === 'rejected') toast.error(`ימות המשיח דחו את המפתח: ${r.message ?? ''}`);
+      else toast.error('אין חיבור לימות המשיח – נסו שוב');
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
   return (
     <div className="space-y-5 pb-24">
       {/* כללי */}
@@ -420,13 +432,18 @@ function SettingsTab() {
             )}
           </div>
         )}
-        <Field label="כמה פעמים לנסות שוב אחרי הקשה שגויה">
-          <select className={`${inputClass} w-40`} value={st.max_tries} onChange={(e) => set({ max_tries: Number(e.target.value) })}>
+        <div className="flex flex-wrap items-end gap-4">
+        <Field label="כמה פעמים לנסות שוב אחרי הקשה שגויה" className="w-64">
+          <select className={inputClass} value={st.max_tries} onChange={(e) => set({ max_tries: Number(e.target.value) })}>
             {[1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>{n}</option>
             ))}
           </select>
         </Field>
+        <Button variant="secondary" onClick={checkYemot}>
+          <PhoneCall className="h-4 w-4" /> בדיקת חיבור לימות המשיח
+        </Button>
+        </div>
       </section>
 
       {/* מה קורה בכל מצב */}
