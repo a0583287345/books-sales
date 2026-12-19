@@ -236,6 +236,7 @@ function BookModal({
     sale_price: book?.sale_price?.toString() ?? '',
     notes: book?.notes ?? '',
     is_active: book?.is_active ?? true,
+    spoken_name: book?.spoken_name ?? '',
   });
   const [links, setLinks] = useState<BookSupplier[]>(initialLinks);
   const [history, setHistory] = useState<PriceHistoryRow[] | null>(null);
@@ -252,6 +253,7 @@ function BookModal({
       sale_price: toNumber(form.sale_price) ?? 0,
       notes: nullIfEmpty(form.notes),
       is_active: form.is_active,
+      spoken_name: nullIfEmpty(form.spoken_name),
       ...(form.code.trim() ? { code: form.code.trim() } : {}),
     };
     const { data, error } = bookId
@@ -320,6 +322,9 @@ function BookModal({
         </Field>
         <Field label="שם הספר" className="sm:col-span-2">
           <input className={inputClass} value={form.name} onChange={(e) => set('name', e.target.value)} />
+        </Field>
+        <Field label="שם להקראה בקו הטלפוני" hint="אפשר לכתוב עם ניקוד כדי שההקראה תהיה נכונה. ריק = מקריאים את שם הספר" className="sm:col-span-3">
+          <input className={inputClass} value={form.spoken_name} onChange={(e) => set('spoken_name', e.target.value)} placeholder={form.name} />
         </Field>
         <Field label="הוצאה לאור">
           <input className={inputClass} value={form.publisher} onChange={(e) => set('publisher', e.target.value)} />

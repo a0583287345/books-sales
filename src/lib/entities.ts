@@ -38,9 +38,11 @@ export type Book = {
   sale_price: number;
   notes: string | null;
   is_active: boolean;
+  /** שם להקראה בקו הטלפוני (עם ניקוד) */
+  spoken_name: string | null;
 };
 
-export const BOOK_COLUMNS = 'id, code, name, publisher, sale_price, notes, is_active';
+export const BOOK_COLUMNS = 'id, code, name, publisher, sale_price, notes, is_active, spoken_name';
 
 export async function fetchBooks(): Promise<Book[]> {
   const { data, error } = await supabase.from('books').select(BOOK_COLUMNS).order('name');

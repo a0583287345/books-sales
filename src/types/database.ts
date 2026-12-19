@@ -327,6 +327,7 @@ export type Database = {
           notes: string | null
           publisher: string | null
           sale_price: number
+          spoken_name: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -339,6 +340,7 @@ export type Database = {
           notes?: string | null
           publisher?: string | null
           sale_price?: number
+          spoken_name?: string | null
           updated_at?: string
         }
         Update: {
@@ -350,6 +352,7 @@ export type Database = {
           notes?: string | null
           publisher?: string | null
           sale_price?: number
+          spoken_name?: string | null
           updated_at?: string
         }
         Relationships: []

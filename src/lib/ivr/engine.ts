@@ -260,34 +260,36 @@ async function askClass(ctx: Ctx, before: Part[] = []): Promise<string> {
 async function startBooks(ctx: Ctx, before: Part[] = []): Promise<string> {
   const s = ctx.state;
   const { data } = await supabaseAdmin.rpc('ivr_class_books', { p_class: s.classId! });
-  const books = ((data ?? []) as { book_id: string; name: string; price: number; qty: number; required: boolean }[]).map((b) => ({
+  const rows = (data ?? []) as { book_id: string; name: string; price: number; qty: number; required: boolean }[];
+  // שם להקראה (עם ניקוד) מהקטלוג, אם הוגדר
+  const { data: spoken } = rows.length
+    ? await supabaseAdmin.from('books').select('id, spoken_name').in('id', rows.map((b) => b.book_id))
+    : { data: [] };
+  const sayName = new Map((spoken ?? []).map((x) => [x.id, x.spoken_name]));
+  const books: Book[] = rows.map((b) => ({
     id: b.book_id,
-    name: b.name,
+    name: sayName.get(b.book_id)?.trim() || b.name,
     price: Number(b.price) * b.qty,
     qty: b.qty,
     required: b.required,
   }));
   if (!books.length) return bye(ctx, [...before, { t: 'אין כרגע ספרים שאפשר להזמין לכיתה הזו' }, ...officeParts(ctx.settings)], 'closed');
   s.books = books;
-  const req = books.filter((b) => b.required);
-  s.chosen = req.map((b) => b.id);
+  s.chosen = [];
   s.optIdx = 0;
-  const intro: Part[] = [...before];
-  if (req.length) {
-    intro.push({ t: 'ספרי החובה שנכללים בהזמנה' });
-    for (const b of req) intro.push({ t: b.name });
-    intro.push({ t: 'בסך' }, ...money(req.reduce((x, b) => x + b.price, 0)));
-  }
-  if (books.some((b) => !b.required)) intro.push({ t: 'ספרי הרשות' });
-  return nextOptional(ctx, intro);
+  // כל הרשימה ברצף, ואז: הכול או ספר ספר
+  const list: Part[] = [...before, { t: 'רשימת הספרים' }];
+  for (const bk of books) list.push({ t: bk.name }, ...money(bk.price));
+  list.push({ t: 'סך הכל לכל הרשימה' }, ...money(books.reduce((x, bk) => x + bk.price, 0)));
+  return askMenu(ctx, 'all_or_pick', [{ t: 'להזמנת כל הרשימה הקישו 1 לבחירת ספר ספר הקישו 2' }], ['1', '2'], list);
 }
 
-function nextOptional(ctx: Ctx, before: Part[] = []): Promise<string> | string {
+function nextBook(ctx: Ctx, before: Part[] = []): Promise<string> | string {
   const s = ctx.state;
-  const opts = s.books!.filter((b) => !b.required);
-  if (s.optIdx! >= opts.length) return afterBooks(ctx, before);
-  const b = opts[s.optIdx!];
-  return askMenu(ctx, 'optional', [{ t: b.name }, ...money(b.price), { t: 'להוספה הקישו 1 לדילוג הקישו 2' }], ['1', '2'], before);
+  const books = s.books!;
+  if (s.optIdx! >= books.length) return afterBooks(ctx, before);
+  const bk = books[s.optIdx!];
+  return askMenu(ctx, 'optional', [{ t: bk.name }, ...money(bk.price), { t: 'להזמנה הקישו 1 לדילוג הקישו 2' }], ['1', '2'], before);
 }
 
 function afterBooks(ctx: Ctx, before: Part[] = []): Promise<string> | string {
@@ -406,7 +408,7 @@ export async function handleStep(ctx: Ctx, input: string | undefined): Promise<s
   };
 
   // תפריטי 1/2 – רק 1 או 2
-  if (['confirm_student', 'selfreg', 'resume', 'optional', 'delivery', 'empty', 'summary'].includes(ctx.step) && input !== '1' && input !== '2') {
+  if (['confirm_student', 'selfreg', 'resume', 'all_or_pick', 'optional', 'delivery', 'empty', 'summary'].includes(ctx.step) && input !== '1' && input !== '2') {
     return retry(ctx, () => repeat(ctx));
   }
 
@@ -455,13 +457,21 @@ export async function handleStep(ctx: Ctx, input: string | undefined): Promise<s
       s.tries = 0;
       return startBooks(ctx, [{ t: `נבחרה כיתה ${o.label}` }]);
     }
+    case 'all_or_pick':
+      s.tries = 0;
+      if (input === '1') {
+        s.chosen = s.books!.map((b) => b.id);
+        return afterBooks(ctx);
+      }
+      s.chosen = [];
+      s.optIdx = 0;
+      return nextBook(ctx);
     case 'optional': {
-      const opts = s.books!.filter((b) => !b.required);
-      const b = opts[s.optIdx!];
+      const b = s.books![s.optIdx!];
       if (input === '1' && !s.chosen!.includes(b.id)) s.chosen!.push(b.id);
       s.optIdx! += 1;
       s.tries = 0;
-      return nextOptional(ctx, input === '1' ? [{ t: 'נוסף' }] : []);
+      return nextBook(ctx, input === '1' ? [{ t: 'נוסף' }] : []);
     }
     case 'delivery':
       s.delivery = input === '1' ? 'institution_day' : 'pickup';
@@ -499,8 +509,10 @@ function repeat(ctx: Ctx): string {
       return ask(ctx, 'class', (val) =>
         readDigits(menuParts(s.options!, 'לכיתה '), val, { min: 1, max: String(s.options!.length).length, wait: 10 })
       );
+    case 'all_or_pick':
+      return askMenu(ctx, 'all_or_pick', [{ t: 'להזמנת כל הרשימה הקישו 1 לבחירת ספר ספר הקישו 2' }], ['1', '2']);
     case 'optional':
-      return nextOptional(ctx) as string;
+      return nextBook(ctx) as string;
     case 'delivery':
       return afterBooks(ctx) as string;
     case 'name':
