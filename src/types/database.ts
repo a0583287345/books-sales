@@ -523,6 +523,7 @@ export type Database = {
           phone: string | null
           phone_digits: string | null
           phone2: string | null
+          source: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -539,6 +540,7 @@ export type Database = {
           phone?: string | null
           phone_digits?: never
           phone2?: string | null
+          source?: string | null
           updated_at?: string
         }
         Update: {
@@ -554,6 +556,7 @@ export type Database = {
           phone?: string | null
           phone_digits?: never
           phone2?: string | null
+          source?: string | null
           updated_at?: string
         }
         Relationships: []

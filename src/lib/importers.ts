@@ -186,7 +186,7 @@ export function customersImporter(existing: CustomerLite[]): Importer {
         const { error } = await supabase.from('customers').update(payload).eq('id', found.id);
         return error ? fail(dbErrorMessage(error.message)) : { status: 'updated' };
       }
-      const { data, error } = await supabase.from('customers').insert(payload).select('id, number, phone_digits, first_name, last_name').single();
+      const { data, error } = await supabase.from('customers').insert({ ...payload, source: 'import' }).select('id, number, phone_digits, first_name, last_name').single();
       if (error) return fail(dbErrorMessage(error.message));
       byNumber.set(data.number, data);
       if (digits(phone).length >= 7) byPhone.set(key(digits(phone), first, last), data);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FileSpreadsheet, Plus, Search, ShieldAlert } from 'lucide-react';
+import { FileSpreadsheet, Plus, ShieldAlert } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthContext';
 import { LockedText, PageGuard, Protect } from '@/components/Protect';
@@ -15,6 +15,7 @@ import { exportToExcel } from '@/lib/excel';
 import { ImportButton, ImportExcelModal } from '@/components/ImportExcelModal';
 import { customersImporter } from '@/lib/importers';
 import { normalizeSearch, nullIfEmpty, toNumber } from '@/lib/format';
+import { FilterStatus, matches, MultiSelect, SearchBox, useStoredState } from '@/components/filters';
 
 export default function CustomersPage() {
   return (
@@ -36,8 +37,19 @@ type Customer = {
   parent_name: string | null;
   email_opt_out: boolean;
   phone_digits: string | null;
+  source: string | null;
 };
-const CUSTOMER_COLUMNS = 'id, number, first_name, last_name, phone, phone2, email, notes, parent_name, phone_digits, email_opt_out';
+const CUSTOMER_COLUMNS = 'id, number, first_name, last_name, phone, phone2, email, notes, parent_name, phone_digits, email_opt_out, source';
+
+/** מקור הלקוח – ערוץ ההגעה (נקבע ביצירת הכרטיס) */
+const CUSTOMER_SOURCE_LABELS: Record<string, string> = {
+  office: 'במשרד',
+  online: 'בקישור',
+  phone: 'בקו הטלפוני',
+  import: 'ייבוא מאקסל',
+  enrollment: 'רשימת תלמידים',
+};
+const DEFAULT_FILTERS = { source: [] as string[] };
 const SHOW_LIMIT = 300;
 
 async function fetchCustomers(): Promise<Customer[]> {
@@ -51,6 +63,7 @@ const digits = (s: string) => s.replace(/\D/g, '');
 function CustomersScreen() {
   const [customers, setCustomers] = useState<Customer[] | null>(null);
   const [search, setSearch] = useState('');
+  const [f, setF] = useStoredState('customers', DEFAULT_FILTERS);
   const [editing, setEditing] = useState<Customer | 'new' | null>(null);
   const [importing, setImporting] = useState(false);
 
@@ -66,14 +79,20 @@ function CustomersScreen() {
   const filtered = useMemo(() => {
     const q = normalizeSearch(search);
     const qDigits = digits(search);
-    if (!q) return customers ?? [];
     return (customers ?? []).filter(
       (c) =>
-        normalizeSearch(`${c.first_name} ${c.last_name} ${c.last_name} ${c.first_name} ${c.parent_name ?? ''}`).includes(q) ||
-        String(c.number) === q ||
-        (qDigits.length >= 3 && (c.phone_digits ?? '').includes(qDigits))
+        matches(f.source, c.source ?? 'office') &&
+        (!q ||
+          normalizeSearch(`${c.first_name} ${c.last_name} ${c.last_name} ${c.first_name} ${c.parent_name ?? ''}`).includes(q) ||
+          String(c.number) === q ||
+          (qDigits.length >= 3 && (c.phone_digits ?? '').includes(qDigits)))
     );
-  }, [customers, search]);
+  }, [customers, search, f.source]);
+  const filterActive = !!search || f.source.length > 0;
+  const clearAll = () => {
+    setSearch('');
+    setF({ source: [] });
+  };
 
   const exportExcel = () =>
     exportToExcel('לקוחות', [
@@ -87,6 +106,7 @@ function CustomersScreen() {
           טלפון: c.phone,
           'טלפון נוסף': c.phone2,
           אימייל: c.email,
+          מקור: CUSTOMER_SOURCE_LABELS[c.source ?? 'office'],
           הערות: c.notes,
         })),
       },
@@ -110,21 +130,18 @@ function CustomersScreen() {
         </Protect>
       </PageHeader>
 
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-sm">
-          <Search className="absolute right-2.5 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            className="w-full rounded-lg border border-slate-300 py-2 pl-3 pr-8 text-sm"
-            placeholder="חיפוש לפי שם התלמיד/ההורה, מספר לקוח או טלפון..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            autoFocus
-          />
-        </div>
-        <span className="text-xs text-slate-400">
-          {filtered.length} לקוחות{filtered.length > SHOW_LIMIT ? ` (מוצגים ${SHOW_LIMIT} – צמצמו בחיפוש)` : ''}
-        </span>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <SearchBox value={search} onChange={setSearch} placeholder="חיפוש לפי שם התלמיד/ההורה, מספר לקוח או טלפון..." className="w-full sm:w-96" />
+        <MultiSelect
+          label="מקור"
+          options={Object.entries(CUSTOMER_SOURCE_LABELS).map(([value, label]) => ({ value, label }))}
+          value={f.source}
+          onChange={(source) => setF({ source })}
+        />
       </div>
+      <FilterStatus active={filterActive} shown={filtered.length} total={customers.length} noun="לקוחות" onClear={clearAll}>
+        {filtered.length > SHOW_LIMIT && <span className="text-xs">(מוצגים {SHOW_LIMIT} – צמצמו בחיפוש)</span>}
+      </FilterStatus>
 
       {filtered.length === 0 ? (
         <EmptyState>{customers.length ? 'לא נמצא לקוח מתאים' : 'עדיין אין לקוחות'}</EmptyState>
@@ -138,6 +155,7 @@ function CustomersScreen() {
                 <th className="px-3 py-2 text-right">שם ההורה</th>
                 <th className="px-3 py-2 text-right">טלפון</th>
                 <th className="px-3 py-2 text-right">טלפון נוסף</th>
+                <th className="px-3 py-2 text-right">מקור</th>
                 <th className="px-3 py-2 text-right">הערות</th>
               </tr>
             </thead>
@@ -155,6 +173,7 @@ function CustomersScreen() {
                   <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                     <Protect permId="customers_view_contact">{c.phone2 && <PhoneLink phone={c.phone2} />}</Protect>
                   </td>
+                  <td className="px-3 py-2.5 text-slate-500">{CUSTOMER_SOURCE_LABELS[c.source ?? 'office']}</td>
                   <td className="max-w-xs truncate px-3 py-2.5 text-slate-500">{c.notes}</td>
                 </tr>
               ))}
