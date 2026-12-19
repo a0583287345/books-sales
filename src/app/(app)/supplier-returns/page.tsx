@@ -36,7 +36,7 @@ type Candidate = {
   damaged_pending: number;
   wrong_pending: number;
   on_hand: number;
-  allocated: number;
+  packed: number;
   free: number;
   unmet: number;
   surplus: number;
@@ -215,7 +215,7 @@ function PendingTab({ base, onCreated }: { base: Base; onCreated: () => void }) 
                 <th className="px-3 py-2 text-right">פגומים</th>
                 <th className="px-3 py-2 text-right">שגויים</th>
                 <th className="px-3 py-2 text-right">עודף במלאי (לא נדרש)</th>
-                <th className="px-3 py-2 text-right">מלאי פנוי (לא מוקצה)</th>
+                <th className="px-3 py-2 text-right">מלאי פנוי (לא ארוז)</th>
                 <th className="px-3 py-2" />
               </tr>
             </thead>
@@ -241,7 +241,7 @@ function PendingTab({ base, onCreated }: { base: Base; onCreated: () => void }) 
         </div>
       )}
       <p className="text-xs text-slate-400">
-        &quot;עודף&quot; = מלאי פנוי פחות מה שעוד חסר להזמנות פעילות בשנים הפתוחות (נדרש − נמסר − מוקצה). ספר שמגיע מכמה ספקים מופיע אצל כל אחד מהם.
+        &quot;עודף&quot; = מלאי פנוי פחות מה שעוד חסר להזמנות פעילות בשנים הפתוחות (נדרש − נמסר − ארוז). ספר שמגיע מכמה ספקים מופיע אצל כל אחד מהם.
       </p>
     </div>
   );
@@ -371,7 +371,7 @@ function ReturnForm({
                     <td className="px-3 py-2">
                       <div className="font-medium">{r.book?.name}</div>
                       <div className="text-xs text-slate-400">
-                        {r.book?.code} · במלאי {r.on_hand} · מוקצה {r.allocated} · עוד חסר להזמנות {r.unmet}
+                        {r.book?.code} · במלאי {r.on_hand} · ארוז בשקיות {r.packed} · עוד חסר להזמנות {r.unmet}
                       </div>
                     </td>
                     <td className="px-3 py-2">

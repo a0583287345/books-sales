@@ -258,7 +258,7 @@ function SupplierPlan({
             const demand = b.rows.reduce((s, r) => s + r.demand, 0);
             const ordered = b.rows.reduce((s, r) => s + r.ordered + r.ordered_draft, 0);
             const st = data.stock.get(b.bookId);
-            const free = st ? st.on_hand - st.allocated : 0;
+            const free = st ? st.on_hand - st.packed : 0;
             const total = bookTotal(b.bookId, b.rows);
             const isOpen = open[b.bookId];
             return (

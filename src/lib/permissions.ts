@@ -101,7 +101,6 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     permissions: [
       { id: 'inventory_view', label: 'צפייה במלאי וחוסרים', kind: 'view' },
       { id: 'inventory_adjust', label: 'מלאי פתיחה ותיקון מלאי ידני', kind: 'action' },
-      { id: 'inventory_allocate', label: 'הקצאת מלאי למוסדות', kind: 'action' },
     ],
   },
   {

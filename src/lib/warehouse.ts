@@ -40,8 +40,8 @@ export type PackItem = {
   qty: number;
   packed: number;
   delivered: number;
-  allocated: number;
-  packed_open: number;
+  /** פנוי לאריזה במלאי (מלאי − ארוז בשקיות שלא נמסרו, כל המוסדות) */
+  available: number;
 };
 
 export type PackBag = {

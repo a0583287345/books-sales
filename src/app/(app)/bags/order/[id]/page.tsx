@@ -114,12 +114,12 @@ function PackScreen() {
               <th className="py-1 text-right">הוזמן</th>
               <th className="py-1 text-right">ארוז</th>
               <th className="py-1 text-right">נמסר</th>
-              <th className="py-1 text-right print:hidden">זמין לאריזה (מהמוקצה למוסד)</th>
+              <th className="py-1 text-right print:hidden">פנוי במלאי</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {items.map((i) => {
-              const avail = Math.max(i.allocated - i.packed_open, 0);
+              const avail = Math.max(i.available, 0);
               const left = Math.max(i.qty - i.packed, 0);
               return (
                 <tr key={i.id}>
@@ -203,7 +203,7 @@ function PackScreen() {
                     </Button>
                   )}
                   {canPack && (
-                    <Button variant="danger" onClick={() => setStatus(b, 'cancelled', `לפרק את שקית ${b.bag_no}? הספרים יחזרו למלאי המוקצה למוסד.`)}>
+                    <Button variant="danger" onClick={() => setStatus(b, 'cancelled', `לפרק את שקית ${b.bag_no}? הספרים יחזרו למלאי הפנוי.`)}>
                       <XCircle className="h-4 w-4" /> פירוק
                     </Button>
                   )}
@@ -249,7 +249,7 @@ function PackModal({ data, bag, onClose, onSaved }: { data: PackDetails; bag: Pa
     for (const i of items) {
       const inThisBag = bag?.items.find((x) => x.order_item_id === i.id)?.qty ?? 0;
       const leftInOrder = i.qty - (i.packed - inThisBag);
-      const availToPack = i.allocated - (i.packed_open - inThisBag);
+      const availToPack = i.available + inThisBag;
       m.set(i.id, Math.max(Math.min(leftInOrder, availToPack), 0));
     }
     return m;
@@ -313,7 +313,7 @@ function PackModal({ data, bag, onClose, onSaved }: { data: PackDetails; bag: Pa
                 <div className="font-semibold">{i.book_name}</div>
                 <div className="text-xs text-slate-500">
                   הוזמן {i.qty} · אפשר לשים בשקית עד {lim}
-                  {lim < i.qty - i.packed && <span className="text-red-600"> (חסר במלאי המוקצה)</span>}
+                  {lim < i.qty - i.packed && <span className="text-red-600"> (חסר במלאי)</span>}
                 </div>
               </div>
               <div className="flex items-center gap-2">

@@ -26,6 +26,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           end_date?: string | null
@@ -62,6 +63,7 @@ export type Database = {
           user_id: string | null
           user_name: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -93,6 +95,7 @@ export type Database = {
           order_item_id: string
           qty: number
         }
+        ComputedFields: never
         Insert: {
           bag_id: string
           id?: string
@@ -146,6 +149,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bag_no: number
           checked_at?: string | null
@@ -221,6 +225,7 @@ export type Database = {
           old_price: number | null
           supplier_id: string | null
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           changed_at?: string
@@ -272,6 +277,7 @@ export type Database = {
           supplier_sku: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           created_at?: string
@@ -323,6 +329,7 @@ export type Database = {
           sale_price: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code?: string
           created_at?: string
@@ -363,6 +370,7 @@ export type Database = {
           supplier_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           cancel_deadline?: string | null
@@ -430,6 +438,7 @@ export type Database = {
           student_count: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -472,6 +481,7 @@ export type Database = {
           id_number: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           city?: string | null
@@ -512,6 +522,7 @@ export type Database = {
           phone2: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -523,7 +534,7 @@ export type Database = {
           number?: number
           parent_name?: string | null
           phone?: string | null
-          phone_digits?: string | null
+          phone_digits?: never
           phone2?: string | null
           updated_at?: string
         }
@@ -538,7 +549,7 @@ export type Database = {
           number?: number
           parent_name?: string | null
           phone?: string | null
-          phone_digits?: string | null
+          phone_digits?: never
           phone2?: string | null
           updated_at?: string
         }
@@ -554,6 +565,7 @@ export type Database = {
           title: string
           total: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -597,6 +609,7 @@ export type Database = {
           to_email: string
           to_name: string | null
         }
+        ComputedFields: never
         Insert: {
           attach_po?: boolean
           attach_po_prices?: boolean
@@ -685,6 +698,7 @@ export type Database = {
           id: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           gmail_app_password?: string | null
           id?: number
@@ -709,9 +723,10 @@ export type Database = {
           public_contact: string | null
           reply_to: string | null
           signature: string | null
-          templates: Json
+          templates: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           daily_limit?: number
           default_payment_instructions?: string | null
@@ -723,7 +738,7 @@ export type Database = {
           public_contact?: string | null
           reply_to?: string | null
           signature?: string | null
-          templates?: Json
+          templates?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -737,7 +752,7 @@ export type Database = {
           public_contact?: string | null
           reply_to?: string | null
           signature?: string | null
-          templates?: Json
+          templates?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
@@ -758,6 +773,7 @@ export type Database = {
           updated_at: string
           year_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           category: string
@@ -823,6 +839,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           boxes_count?: number | null
           carrier?: string | null
@@ -881,10 +898,11 @@ export type Database = {
           sale_day_date: string | null
           sale_day_notes: string | null
           sale_open_date: string | null
-          settings: Json
+          settings: NonNullable<Json>
           updated_at: string
           year_id: string
         }
+        ComputedFields: never
         Insert: {
           cancel_deadline?: string | null
           created_at?: string
@@ -898,7 +916,7 @@ export type Database = {
           sale_day_date?: string | null
           sale_day_notes?: string | null
           sale_open_date?: string | null
-          settings?: Json
+          settings?: NonNullable<Json>
           updated_at?: string
           year_id: string
         }
@@ -915,7 +933,7 @@ export type Database = {
           sale_day_date?: string | null
           sale_day_notes?: string | null
           sale_open_date?: string | null
-          settings?: Json
+          settings?: NonNullable<Json>
           updated_at?: string
           year_id?: string
         }
@@ -952,6 +970,7 @@ export type Database = {
           phone2: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           city?: string | null
@@ -993,6 +1012,7 @@ export type Database = {
           kind: string
           ok: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: never
@@ -1030,6 +1050,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           add_books?: string[]
           cancel_order?: boolean
@@ -1086,6 +1107,7 @@ export type Database = {
           user_id: string | null
           user_name: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description: string
@@ -1133,6 +1155,7 @@ export type Database = {
           unit_price: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           cancel_deadline?: string | null
@@ -1205,7 +1228,9 @@ export type Database = {
           kind: string
           order_id: string | null
           updated_at: string
+          _online_link_state: string | null
         }
+        ComputedFields: "_online_link_state"
         Insert: {
           class_id?: string | null
           code: string
@@ -1292,8 +1317,9 @@ export type Database = {
           updated_at: string
           year_id: string
         }
+        ComputedFields: never
         Insert: {
-          balance?: number | null
+          balance?: never
           cancel_reason?: string | null
           cancelled_at?: string | null
           cancelled_by_name?: string | null
@@ -1318,12 +1344,12 @@ export type Database = {
           student_id?: string | null
           student_name: string
           subtotal?: number
-          total?: number | null
+          total?: never
           updated_at?: string
           year_id: string
         }
         Update: {
-          balance?: number | null
+          balance?: never
           cancel_reason?: string | null
           cancelled_at?: string | null
           cancelled_by_name?: string | null
@@ -1348,7 +1374,7 @@ export type Database = {
           student_id?: string | null
           student_name?: string
           subtotal?: number
-          total?: number | null
+          total?: never
           updated_at?: string
           year_id?: string
         }
@@ -1408,6 +1434,7 @@ export type Database = {
           voided_at: string | null
           voided_by_name: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -1466,6 +1493,7 @@ export type Database = {
           po_item_id: string
           qty: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           institution_year_id?: string | null
@@ -1501,6 +1529,7 @@ export type Database = {
           unit_cost: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           po_item_id: string
           unit_cost?: number | null
@@ -1536,6 +1565,7 @@ export type Database = {
           shortage_note: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           created_at?: string
@@ -1590,6 +1620,7 @@ export type Database = {
           qty_wrong: number
           receipt_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           po_item_id: string
@@ -1631,6 +1662,7 @@ export type Database = {
           received_at: string
           received_by_name: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           notes?: string | null
@@ -1665,6 +1697,7 @@ export type Database = {
           qty: number
           reason: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by_name?: string | null
@@ -1693,88 +1726,6 @@ export type Database = {
           },
         ]
       }
-      supplier_returns: {
-        Row: {
-          cancel_reason: string | null
-          cancelled: boolean
-          cancelled_at: string | null
-          cancelled_by_name: string | null
-          created_at: string
-          created_by_name: string | null
-          credit_amount: number | null
-          credit_note: string | null
-          credit_status: string
-          credited_at: string | null
-          credited_by_name: string | null
-          id: string
-          notes: string | null
-          number: number
-          return_date: string
-          supplier_id: string
-          updated_at: string
-          year_id: string | null
-        }
-        Insert: {
-          id?: string
-          supplier_id: string
-        }
-        Update: {
-          id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "supplier_returns_supplier_id_fkey"
-            columns: ["supplier_id"]
-            isOneToOne: false
-            referencedRelation: "suppliers"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      supplier_return_lines: {
-        Row: {
-          book_id: string
-          id: string
-          kind: string
-          po_item_id: string | null
-          qty: number
-          reason: string | null
-          return_id: string
-        }
-        Insert: {
-          book_id: string
-          id?: string
-          kind: string
-          qty: number
-          return_id: string
-        }
-        Update: {
-          id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "supplier_return_lines_return_id_fkey"
-            columns: ["return_id"]
-            isOneToOne: false
-            referencedRelation: "supplier_returns"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "supplier_return_lines_book_id_fkey"
-            columns: ["book_id"]
-            isOneToOne: false
-            referencedRelation: "books"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "supplier_return_lines_po_item_id_fkey"
-            columns: ["po_item_id"]
-            isOneToOne: false
-            referencedRelation: "po_items"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       purchase_orders: {
         Row: {
           close_note: string | null
@@ -1792,6 +1743,7 @@ export type Database = {
           updated_at: string
           year_id: string
         }
+        ComputedFields: never
         Insert: {
           close_note?: string | null
           closed_at?: string | null
@@ -1848,16 +1800,17 @@ export type Database = {
           id: string
           is_super: boolean
           name: string
-          permissions: Json
+          permissions: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
           id?: string
           is_super?: boolean
           name: string
-          permissions?: Json
+          permissions?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -1866,52 +1819,10 @@ export type Database = {
           id?: string
           is_super?: boolean
           name?: string
-          permissions?: Json
+          permissions?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
-      }
-      stock_allocations: {
-        Row: {
-          book_id: string
-          id: string
-          institution_year_id: string
-          qty: number
-          updated_at: string
-          updated_by_name: string | null
-        }
-        Insert: {
-          book_id: string
-          id?: string
-          institution_year_id: string
-          qty: number
-          updated_at?: string
-          updated_by_name?: string | null
-        }
-        Update: {
-          book_id?: string
-          id?: string
-          institution_year_id?: string
-          qty?: number
-          updated_at?: string
-          updated_by_name?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "stock_allocations_book_id_fkey"
-            columns: ["book_id"]
-            isOneToOne: false
-            referencedRelation: "books"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "stock_allocations_institution_year_id_fkey"
-            columns: ["institution_year_id"]
-            isOneToOne: false
-            referencedRelation: "institution_years"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       stock_movements: {
         Row: {
@@ -1926,6 +1837,7 @@ export type Database = {
           qty: number
           reason: string | null
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           created_at?: string
@@ -1998,6 +1910,7 @@ export type Database = {
           voided_by_name: string | null
           year_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -2047,6 +1960,138 @@ export type Database = {
           },
         ]
       }
+      supplier_return_lines: {
+        Row: {
+          book_id: string
+          id: string
+          kind: string
+          po_item_id: string | null
+          qty: number
+          reason: string | null
+          return_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          book_id: string
+          id?: string
+          kind: string
+          po_item_id?: string | null
+          qty: number
+          reason?: string | null
+          return_id: string
+        }
+        Update: {
+          book_id?: string
+          id?: string
+          kind?: string
+          po_item_id?: string | null
+          qty?: number
+          reason?: string | null
+          return_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_return_lines_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_return_lines_po_item_id_fkey"
+            columns: ["po_item_id"]
+            isOneToOne: false
+            referencedRelation: "po_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_return_lines_return_id_fkey"
+            columns: ["return_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_returns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      supplier_returns: {
+        Row: {
+          cancel_reason: string | null
+          cancelled: boolean
+          cancelled_at: string | null
+          cancelled_by_name: string | null
+          created_at: string
+          created_by_name: string | null
+          credit_amount: number | null
+          credit_note: string | null
+          credit_status: string
+          credited_at: string | null
+          credited_by_name: string | null
+          id: string
+          notes: string | null
+          number: number
+          return_date: string
+          supplier_id: string
+          updated_at: string
+          year_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cancel_reason?: string | null
+          cancelled?: boolean
+          cancelled_at?: string | null
+          cancelled_by_name?: string | null
+          created_at?: string
+          created_by_name?: string | null
+          credit_amount?: number | null
+          credit_note?: string | null
+          credit_status?: string
+          credited_at?: string | null
+          credited_by_name?: string | null
+          id?: string
+          notes?: string | null
+          number?: number
+          return_date?: string
+          supplier_id: string
+          updated_at?: string
+          year_id?: string | null
+        }
+        Update: {
+          cancel_reason?: string | null
+          cancelled?: boolean
+          cancelled_at?: string | null
+          cancelled_by_name?: string | null
+          created_at?: string
+          created_by_name?: string | null
+          credit_amount?: number | null
+          credit_note?: string | null
+          credit_status?: string
+          credited_at?: string | null
+          credited_by_name?: string | null
+          id?: string
+          notes?: string | null
+          number?: number
+          return_date?: string
+          supplier_id?: string
+          updated_at?: string
+          year_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_returns_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_returns_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suppliers: {
         Row: {
           address: string | null
@@ -2064,6 +2109,7 @@ export type Database = {
           phone2: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           contact_name?: string | null
@@ -2105,17 +2151,18 @@ export type Database = {
           full_name: string
           id: string
           is_active: boolean
-          permission_overrides: Json
+          permission_overrides: NonNullable<Json>
           role_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
           full_name: string
           id: string
           is_active?: boolean
-          permission_overrides?: Json
+          permission_overrides?: NonNullable<Json>
           role_id: string
           updated_at?: string
         }
@@ -2125,7 +2172,7 @@ export type Database = {
           full_name?: string
           id?: string
           is_active?: boolean
-          permission_overrides?: Json
+          permission_overrides?: NonNullable<Json>
           role_id?: string
           updated_at?: string
         }
@@ -2155,7 +2202,12 @@ export type Database = {
         Returns: number
       }
       _online_link_state: {
-        Args: { l: Database["public"]["Tables"]["order_links"]["Row"] }
+        Args: {
+          l: Omit<
+            Database["public"]["Tables"]["order_links"]["Row"],
+            Database["public"]["Tables"]["order_links"]["ComputedFields"]
+          >
+        }
         Returns: string
       }
       _online_rate_ok: {
@@ -2182,8 +2234,19 @@ export type Database = {
         Returns: number
       }
       bag_labels: { Args: { p_bags: string[] }; Returns: Json }
-      book_allocated: { Args: { p_book: string }; Returns: number }
+      book_available: {
+        Args: { p_book: string; p_except_bag?: string }
+        Returns: number
+      }
       book_on_hand: { Args: { p_book: string }; Returns: number }
+      book_packed_open: {
+        Args: { p_book: string; p_except_bag?: string }
+        Returns: number
+      }
+      cancel_supplier_return: {
+        Args: { p_reason: string; p_return: string }
+        Returns: undefined
+      }
       change_request_mail_data: { Args: { p_request: string }; Returns: Json }
       copy_class: {
         Args: {
@@ -2255,21 +2318,39 @@ export type Database = {
         }
         Returns: string
       }
+      create_supplier_return: {
+        Args: {
+          p_date?: string
+          p_lines: Json
+          p_notes?: string
+          p_supplier: string
+          p_year?: string
+        }
+        Returns: string
+      }
       dashboard_stats: { Args: { p_year: string }; Returns: Json }
       decide_change_request: {
         Args: { p_approve: boolean; p_reason?: string; p_request: string }
         Returns: Json
       }
+      delivered_by_institution: {
+        Args: { p_year: string }
+        Returns: {
+          book_id: string
+          delivered: number
+          institution_year_id: string
+        }[]
+      }
       delivery_report: { Args: { p_delivery: string }; Returns: Json }
       demand_by_institution: {
         Args: { p_year: string }
         Returns: {
-          allocated: number
           book_id: string
           demand: number
           institution_year_id: string
           ordered: number
           ordered_draft: number
+          packed: number
           supplier_id: string
         }[]
       }
@@ -2317,14 +2398,14 @@ export type Database = {
         Args: { p_customers: string[]; p_iy: string }
         Returns: Json
       }
-      is_active_user: { Args: never; Returns: boolean }
-      is_super_user: { Args: never; Returns: boolean }
-      israel_today: { Args: never; Returns: string }
+      is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_super_user: { Args: Record<PropertyKey, never>; Returns: boolean }
+      israel_today: { Args: Record<PropertyKey, never>; Returns: string }
       item_packed: { Args: { p_item: string }; Returns: number }
       mark_labels_printed: { Args: { p_bags: string[] }; Returns: undefined }
-      my_access: { Args: never; Returns: Json }
-      my_full_name: { Args: never; Returns: string }
-      my_role_id: { Args: never; Returns: string }
+      my_access: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_full_name: { Args: Record<PropertyKey, never>; Returns: string }
+      my_role_id: { Args: Record<PropertyKey, never>; Returns: string }
       norm_id_number: { Args: { p: string }; Returns: string }
       online_confirm_data: { Args: { p_view_code: string }; Returns: Json }
       order_email_data: { Args: { p_orders: string[] }; Returns: Json }
@@ -2339,10 +2420,8 @@ export type Database = {
       pack_availability: {
         Args: { p_year: string }
         Returns: {
-          allocated: number
-          book_id: string
-          institution_year_id: string
-          packed_open: number
+          can_pack: number
+          order_id: string
         }[]
       }
       packed_open: {
@@ -2371,12 +2450,16 @@ export type Database = {
       }
       payment_method_label: { Args: { m: string }; Returns: string }
       permission_state: { Args: { p: string }; Returns: string }
+      po_item_return_pending: {
+        Args: { p_item: string; p_kind: string }
+        Returns: number
+      }
       po_status_label: { Args: { s: string }; Returns: string }
       public_order_form: { Args: { p_code: string }; Returns: Json }
       public_order_view: { Args: { p_code: string }; Returns: Json }
       public_personal_form: { Args: { p_code: string }; Returns: Json }
       public_unsubscribe: { Args: { p_code: string }; Returns: Json }
-      random_link_code: { Args: never; Returns: string }
+      random_link_code: { Args: Record<PropertyKey, never>; Returns: string }
       receive_po: {
         Args: { p_lines: Json; p_notes?: string; p_po: string }
         Returns: string
@@ -2415,7 +2498,7 @@ export type Database = {
         }
         Returns: string
       }
-      request_ip: { Args: never; Returns: string }
+      request_ip: { Args: Record<PropertyKey, never>; Returns: string }
       request_order_change: {
         Args: {
           p_add: string[]
@@ -2460,10 +2543,6 @@ export type Database = {
         }
         Returns: string
       }
-      set_allocation: {
-        Args: { p_book: string; p_iy: string; p_qty: number }
-        Returns: undefined
-      }
       set_bag_status: {
         Args: { p_bag: string; p_received_by?: string; p_status: string }
         Returns: undefined
@@ -2476,14 +2555,23 @@ export type Database = {
         Args: { p_note?: string; p_po: string; p_status: string }
         Returns: undefined
       }
+      set_supplier_return_credit: {
+        Args: {
+          p_amount?: number
+          p_note?: string
+          p_return: string
+          p_status: string
+        }
+        Returns: undefined
+      }
       stock_levels: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
-          allocated: number
           book_id: string
           in_draft: number
           on_hand: number
           on_order: number
+          packed: number
         }[]
       }
       submit_online_order: {
@@ -2527,45 +2615,18 @@ export type Database = {
           supplier_id: string
         }[]
       }
-      delivered_by_institution: {
-        Args: { p_year: string }
-        Returns: { book_id: string; delivered: number; institution_year_id: string }[]
-      }
       supplier_return_candidates: {
         Args: { p_supplier: string }
         Returns: {
-          allocated: number
           book_id: string
           damaged_pending: number
           free: number
           on_hand: number
+          packed: number
           surplus: number
           unmet: number
           wrong_pending: number
         }[]
-      }
-      create_supplier_return: {
-        Args: {
-          p_date?: string
-          p_lines: Json
-          p_notes?: string
-          p_supplier: string
-          p_year?: string
-        }
-        Returns: string
-      }
-      set_supplier_return_credit: {
-        Args: {
-          p_amount?: number
-          p_note?: string
-          p_return: string
-          p_status: string
-        }
-        Returns: undefined
-      }
-      cancel_supplier_return: {
-        Args: { p_reason: string; p_return: string }
-        Returns: undefined
       }
       sync_order_from_bags: { Args: { p_order: string }; Returns: undefined }
       transfer_credit: {

@@ -61,22 +61,24 @@ export const PO_ITEM_COLUMNS =
 
 export type PoAllocation = { id: string; po_item_id: string; institution_year_id: string | null; qty: number };
 
-export type StockLevel = { book_id: string; on_hand: number; allocated: number; on_order: number; in_draft: number };
+/** packed = ארוז בשקיות שעוד לא נמסרו (תפוס מהמלאי) */
+export type StockLevel = { book_id: string; on_hand: number; packed: number; on_order: number; in_draft: number };
 export type DemandRow = {
   institution_year_id: string;
   book_id: string;
   supplier_id: string | null;
   demand: number;
-  allocated: number;
+  /** ארוז בשקיות שעוד לא נמסרו */
+  packed: number;
   ordered: number;
   ordered_draft: number;
-  /** נמסר כבר ללקוחות (ההקצאה קטנה במסירה) */
+  /** נמסר כבר ללקוחות */
   delivered: number;
 };
 
-/** חסר למוסד: נדרש − נמסר − מוקצה (לא שלילי) */
-export const missingOf = (d: Pick<DemandRow, 'demand' | 'delivered' | 'allocated'>) => Math.max(d.demand - d.delivered - d.allocated, 0);
-/** עוד צריך להקצות/למסור: נדרש − נמסר */
+/** חסר למוסד: נדרש − נמסר − ארוז (לא שלילי) */
+export const missingOf = (d: Pick<DemandRow, 'demand' | 'delivered' | 'packed'>) => Math.max(d.demand - d.delivered - d.packed, 0);
+/** עוד צריך לארוז/למסור: נדרש − נמסר */
 export const openNeedOf = (d: Pick<DemandRow, 'demand' | 'delivered'>) => Math.max(d.demand - d.delivered, 0);
 
 export async function fetchStockLevels(): Promise<Map<string, StockLevel>> {

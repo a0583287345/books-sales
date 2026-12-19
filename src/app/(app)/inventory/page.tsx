@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Boxes, FileSpreadsheet, History, PackagePlus, Printer, Search, Share2 } from 'lucide-react';
+import { Boxes, FileSpreadsheet, History, PackagePlus, Printer, Search } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/components/AuthContext';
 import { useYear } from '@/components/YearContext';
 import { PageGuard, Protect } from '@/components/Protect';
 import { Button, EmptyState, Field, inputClass, Modal, PageHeader, Spinner } from '@/components/ui';
@@ -14,7 +13,7 @@ import { ImportButton, ImportExcelModal } from '@/components/ImportExcelModal';
 import { stockImporter } from '@/lib/importers';
 import { formatDate, normalizeSearch, toNumber } from '@/lib/format';
 import { fetchBooks, fetchSuppliers, type Book } from '@/lib/entities';
-import { fetchDemand, fetchIyNames, fetchStockLevels, missingOf, openNeedOf, type DemandRow, type IyName, type StockLevel } from '@/lib/purchasing';
+import { fetchDemand, fetchIyNames, fetchStockLevels, missingOf, type DemandRow, type IyName, type StockLevel } from '@/lib/purchasing';
 
 export default function InventoryPage() {
   return (
@@ -86,7 +85,7 @@ function InventoryScreen() {
   if (!data) return <Spinner />;
 
   const tabs: [Tab, string][] = [
-    ['stock', 'מצב מלאי והקצאה'],
+    ['stock', 'מצב מלאי'],
     ['supplier', 'חוסרים לפי ספק'],
     ['institution', 'דוח למוסד'],
   ];
@@ -120,11 +119,12 @@ function InventoryScreen() {
 type BookSummary = {
   book: Book;
   onHand: number;
-  allocated: number;
+  /** ארוז בשקיות שעוד לא נמסרו */
+  packed: number;
   free: number;
   demand: number;
   delivered: number;
-  missing: number; // נדרש − נמסר − הוקצה
+  missing: number; // נדרש − נמסר − ארוז
   onOrder: number;
   inDraft: number;
   toOrder: number; // חסר שלא מכוסה ע"י מלאי פנוי והזמנות פתוחות
@@ -147,23 +147,21 @@ function summarize(data: Data): BookSummary[] {
       const s = data.stock.get(id);
       const dm = demandByBook.get(id) ?? { demand: 0, delivered: 0, missing: 0 };
       const onHand = s?.on_hand ?? 0;
-      const allocated = s?.allocated ?? 0;
-      const free = onHand - allocated;
+      const packed = s?.packed ?? 0;
+      const free = onHand - packed;
       const missing = dm.missing;
       const onOrder = s?.on_order ?? 0;
       const inDraft = s?.in_draft ?? 0;
-      return { book, onHand, allocated, free, demand: dm.demand, delivered: dm.delivered, missing, onOrder, inDraft, toOrder: Math.max(missing - free - onOrder - inDraft, 0) };
+      return { book, onHand, packed, free, demand: dm.demand, delivered: dm.delivered, missing, onOrder, inDraft, toOrder: Math.max(missing - free - onOrder - inDraft, 0) };
     })
     .filter((x): x is BookSummary => !!x)
     .sort((a, b) => a.book.name.localeCompare(b.book.name, 'he'));
 }
 
 function StockTab({ data, onChanged }: { data: Data; onChanged: () => void }) {
-  const { hasPermission } = useAuth();
   const [search, setSearch] = useState('');
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [adjusting, setAdjusting] = useState<Book | null>(null);
-  const [allocating, setAllocating] = useState<BookSummary | null>(null);
   const [history, setHistory] = useState<Book | null>(null);
   const [addingOpening, setAddingOpening] = useState(false);
   const [importingStock, setImportingStock] = useState(false);
@@ -183,7 +181,7 @@ function StockTab({ data, onChanged }: { data: Data; onChanged: () => void }) {
           קוד: r.book.code,
           ספר: r.book.name,
           'במלאי': r.onHand,
-          'מוקצה למוסדות': r.allocated,
+          'ארוז בשקיות': r.packed,
           'פנוי': r.free,
           'נדרש בהזמנות': r.demand,
           'נמסר': r.delivered,
@@ -237,7 +235,7 @@ function StockTab({ data, onChanged }: { data: Data; onChanged: () => void }) {
               <tr>
                 <th className="px-3 py-2 text-right">ספר</th>
                 <th className="px-3 py-2 text-right">במלאי</th>
-                <th className="px-3 py-2 text-right">מוקצה</th>
+                <th className="px-3 py-2 text-right">ארוז בשקיות</th>
                 <th className="px-3 py-2 text-right">פנוי</th>
                 <th className="px-3 py-2 text-right">נדרש</th>
                 <th className="px-3 py-2 text-right">חסר למוסדות</th>
@@ -254,7 +252,7 @@ function StockTab({ data, onChanged }: { data: Data; onChanged: () => void }) {
                     <div className="text-xs text-slate-400">{r.book.code}</div>
                   </td>
                   <td className="px-3 py-2 font-medium">{r.onHand}</td>
-                  <td className="px-3 py-2">{r.allocated}</td>
+                  <td className="px-3 py-2">{r.packed}</td>
                   <td className={`px-3 py-2 ${r.free > 0 ? 'font-medium text-emerald-700' : r.free < 0 ? 'text-red-600' : 'text-slate-400'}`}>{r.free}</td>
                   <td className="px-3 py-2">
                     {r.demand}
@@ -268,11 +266,6 @@ function StockTab({ data, onChanged }: { data: Data; onChanged: () => void }) {
                   <td className={`px-3 py-2 ${r.toOrder ? 'font-bold text-red-600' : 'text-slate-400'}`}>{r.toOrder}</td>
                   <td className="px-3 py-2 print:hidden">
                     <div className="flex justify-end gap-1">
-                      {hasPermission('inventory_allocate') && r.demand > 0 && (
-                        <Button variant="secondary" onClick={() => setAllocating(r)}>
-                          <Share2 className="h-4 w-4" /> הקצאה
-                        </Button>
-                      )}
                       <Protect permId="inventory_adjust">
                         <Button variant="ghost" onClick={() => setAdjusting(r.book)} title="תיקון מלאי">
                           <Boxes className="h-4 w-4" />
@@ -290,7 +283,7 @@ function StockTab({ data, onChanged }: { data: Data; onChanged: () => void }) {
         </div>
       )}
       <p className="text-xs text-slate-400">
-        &quot;חסר למוסדות&quot; = נדרש פחות מה שכבר נמסר ומה שמוקצה. &quot;עוד להזמין&quot; = חסר למוסדות פחות המלאי הפנוי ומה שכבר בהזמנות רכש (כולל טיוטות). הקצאה = שיוך ספרים מהמלאי למוסד.
+        &quot;פנוי&quot; = במלאי פחות מה שכבר ארוז בשקיות שלא נמסרו – זמין לאריזה לכל מוסד, מי שאורז קודם מקבל. &quot;חסר למוסדות&quot; = נדרש פחות מה שנמסר ומה שארוז. &quot;עוד להזמין&quot; = חסר למוסדות פחות המלאי הפנוי ומה שכבר בהזמנות רכש (כולל טיוטות).
       </p>
 
       {(adjusting || addingOpening) && (
@@ -305,17 +298,6 @@ function StockTab({ data, onChanged }: { data: Data; onChanged: () => void }) {
           onDone={async () => {
             setAdjusting(null);
             setAddingOpening(false);
-            await onChanged();
-          }}
-        />
-      )}
-      {allocating && (
-        <AllocateModal
-          summary={allocating}
-          data={data}
-          onClose={() => setAllocating(null)}
-          onDone={async () => {
-            setAllocating(null);
             await onChanged();
           }}
         />
@@ -397,115 +379,9 @@ function AdjustModal({
         </Field>
         {bookId && (
           <p className="text-sm text-slate-500 sm:col-span-2">
-            כרגע במלאי: {s?.on_hand ?? 0} · מוקצה: {s?.allocated ?? 0}
+            כרגע במלאי: {s?.on_hand ?? 0} · ארוז בשקיות: {s?.packed ?? 0}
           </p>
         )}
-      </div>
-    </Modal>
-  );
-}
-
-function AllocateModal({ summary, data, onClose, onDone }: { summary: BookSummary; data: Data; onClose: () => void; onDone: () => void }) {
-  const rows = useMemo(
-    () =>
-      data.demand
-        .filter((d) => d.book_id === summary.book.id && (d.demand > 0 || d.allocated > 0))
-        .sort((a, b) => (data.iys.get(a.institution_year_id)?.name ?? '').localeCompare(data.iys.get(b.institution_year_id)?.name ?? '', 'he')),
-    [data, summary.book.id]
-  );
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(rows.map((r) => [r.institution_year_id, String(r.allocated)])));
-  const [saving, setSaving] = useState(false);
-
-  const n = (iy: string) => Math.max(toNumber(values[iy]) ?? 0, 0);
-  // מוקצה למוסדות בשנים אחרות – לא מופיע כאן אבל תופס מלאי
-  const thisYearOld = rows.reduce((s, r) => s + r.allocated, 0);
-  const otherAllocated = summary.allocated - thisYearOld;
-  const totalNew = rows.reduce((s, r) => s + n(r.institution_year_id), 0);
-  const available = summary.onHand - otherAllocated;
-  const over = totalNew > available;
-
-  const fillByDemand = () => {
-    let left = available;
-    const next: Record<string, string> = {};
-    for (const r of rows) {
-      const give = Math.min(openNeedOf(r), Math.max(left, 0));
-      next[r.institution_year_id] = String(give);
-      left -= give;
-    }
-    setValues(next);
-  };
-
-  const save = async () => {
-    setSaving(true);
-    // קודם הקטנות ואחר כך הגדלות – כדי לא לחרוג מהמלאי באמצע
-    const changes = rows
-      .filter((r) => n(r.institution_year_id) !== r.allocated)
-      .sort((a, b) => n(a.institution_year_id) - a.allocated - (n(b.institution_year_id) - b.allocated));
-    for (const r of changes) {
-      const { error } = await supabase.rpc('set_allocation', { p_iy: r.institution_year_id, p_book: summary.book.id, p_qty: n(r.institution_year_id) });
-      if (error) {
-        setSaving(false);
-        toast.error(`${data.iys.get(r.institution_year_id)?.name}: ${dbErrorMessage(error.message)}`);
-        return onDone();
-      }
-    }
-    setSaving(false);
-    toast.success('ההקצאה נשמרה');
-    onDone();
-  };
-
-  return (
-    <Modal
-      title={`הקצאה למוסדות: ${summary.book.name}`}
-      onClose={onClose}
-      footer={
-        <>
-          <Button variant="success" onClick={save} loading={saving} disabled={over}>שמירת ההקצאה</Button>
-          <Button variant="secondary" onClick={fillByDemand}>מילוי לפי הדרישה</Button>
-          <Button variant="secondary" onClick={onClose}>ביטול</Button>
-        </>
-      }
-    >
-      <p className={`rounded-lg px-3 py-2 text-sm ${over ? 'bg-red-50 text-red-800' : 'bg-blue-50 text-blue-800'}`}>
-        במלאי {summary.onHand}
-        {otherAllocated > 0 && ` (מתוכם ${otherAllocated} מוקצים לשנים אחרות)`} · זמין להקצאה כאן {available} · מוקצה בטופס {totalNew}
-        {over && ' – יותר מהמלאי!'}
-      </p>
-      <div className="overflow-x-auto rounded-xl bg-white">
-        <table className="w-full text-sm">
-          <thead className="text-slate-500">
-            <tr>
-              <th className="px-3 py-2 text-right">מוסד</th>
-              <th className="px-3 py-2 text-right">נדרש</th>
-              <th className="px-3 py-2 text-right">נמסר</th>
-              <th className="px-3 py-2 text-right">הוזמן מספק</th>
-              <th className="px-3 py-2 text-right">מוקצה</th>
-              <th className="px-3 py-2 text-right">חסר</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {rows.map((r) => {
-              const v = n(r.institution_year_id);
-              return (
-                <tr key={r.institution_year_id}>
-                  <td className="px-3 py-2 font-medium">{data.iys.get(r.institution_year_id)?.name}</td>
-                  <td className="px-3 py-2">{r.demand}</td>
-                  <td className="px-3 py-2 text-slate-500">{r.delivered}</td>
-                  <td className="px-3 py-2 text-slate-500">{r.ordered}</td>
-                  <td className="px-3 py-2">
-                    <input
-                      className={`${inputClass} w-20`}
-                      inputMode="numeric"
-                      value={values[r.institution_year_id] ?? ''}
-                      onChange={(e) => setValues((x) => ({ ...x, [r.institution_year_id]: e.target.value }))}
-                    />
-                  </td>
-                  <td className={`px-3 py-2 ${openNeedOf(r) - v > 0 ? 'text-red-600' : 'text-slate-400'}`}>{Math.max(openNeedOf(r) - v, 0)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
       </div>
     </Modal>
   );
@@ -615,7 +491,7 @@ function SupplierReport({ data, yearName }: { data: Data; yearName: string }) {
                 מוסד: data.iys.get(r.institution_year_id)?.name,
                 נדרש: r.demand,
                 נמסר: r.delivered,
-                מוקצה: r.allocated,
+                'ארוז בשקיות': r.packed,
                 חסר: missingOf(r),
                 'הוזמן מספק למוסד': r.ordered,
                 'בהזמנות רכש פתוחות (לספר)': b.summary?.onOrder ?? 0,
@@ -626,7 +502,7 @@ function SupplierReport({ data, yearName }: { data: Data; yearName: string }) {
       },
     ]);
 
-  if (groups.length === 0) return <EmptyState>אין חוסרים – כל מה שנדרש הוקצה. 🎉</EmptyState>;
+  if (groups.length === 0) return <EmptyState>אין חוסרים – כל מה שנדרש נארז או נמסר. 🎉</EmptyState>;
 
   return (
     <div className="space-y-4">
@@ -703,7 +579,7 @@ function InstitutionReport({ data, yearName }: { data: Data; yearName: string })
           ספר: r.book?.name,
           נדרש: r.demand,
           נמסר: r.delivered,
-          'הוקצה (ממתין למסירה)': r.allocated,
+          'ארוז (ממתין למסירה)': r.packed,
           חסר: missingOf(r),
           ספק: r.supplier_id ? data.supplierName.get(r.supplier_id) : '',
           'צפי אספקה': formatDate(data.expected.get(r.book_id)),
@@ -741,7 +617,7 @@ function InstitutionReport({ data, yearName }: { data: Data; yearName: string })
               <th className="px-3 py-2 text-right">ספר</th>
               <th className="px-3 py-2 text-right">נדרש</th>
               <th className="px-3 py-2 text-right">נמסר</th>
-              <th className="px-3 py-2 text-right">הוקצה</th>
+              <th className="px-3 py-2 text-right">ארוז</th>
               <th className="px-3 py-2 text-right">חסר</th>
               <th className="px-3 py-2 text-right">ספק</th>
               <th className="px-3 py-2 text-right">צפי אספקה</th>
@@ -755,7 +631,7 @@ function InstitutionReport({ data, yearName }: { data: Data; yearName: string })
                   <td className="px-3 py-2 font-medium">{r.book?.name}</td>
                   <td className="px-3 py-2">{r.demand}</td>
                   <td className="px-3 py-2">{r.delivered}</td>
-                  <td className="px-3 py-2">{r.allocated}</td>
+                  <td className="px-3 py-2">{r.packed}</td>
                   <td className={`px-3 py-2 ${missing ? 'font-bold text-red-600' : 'text-emerald-700'}`}>{missing || '✓'}</td>
                   <td className="px-3 py-2">{r.supplier_id ? data.supplierName.get(r.supplier_id) : '—'}</td>
                   <td className="px-3 py-2">{missing ? formatDate(data.expected.get(r.book_id)) || '—' : ''}</td>

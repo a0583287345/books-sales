@@ -190,7 +190,7 @@ function ReceiveForm({ poId, onBack }: { poId: string; onBack: () => void }) {
         <PackageCheck className="h-16 w-16 text-emerald-600" />
         <p className="text-xl font-bold">הקליטה נשמרה</p>
         <p className="text-slate-600">{done}</p>
-        <p className="text-sm text-slate-500">הספרים נכנסו למלאי. ההקצאה למוסדות נעשית במסך &quot;מלאי וחוסרים&quot;.</p>
+        <p className="text-sm text-slate-500">הספרים נכנסו למלאי ואפשר כבר לארוז אותם בשקיות.</p>
         <Button onClick={onBack} className="px-6 py-3 text-base">חזרה לרשימת ההזמנות</Button>
       </div>
     );

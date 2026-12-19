@@ -42,7 +42,7 @@ type Row = {
   bags_ready: number;
 };
 
-type Avail = { institution_year_id: string; book_id: string; allocated: number; packed_open: number };
+type Avail = { order_id: string; can_pack: number };
 
 const VIEWS = [
   ['todo', 'לאריזה'],
@@ -89,7 +89,7 @@ function BagsScreen() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [availByIy, setAvailByIy] = useState<Map<string, number>>(new Map());
+  const [canPack, setCanPack] = useState<Map<string, number>>(new Map());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [printing, setPrinting] = useState(false);
   const [mailIds, setMailIds] = useState<string[] | null>(null);
@@ -111,10 +111,8 @@ function BagsScreen() {
         return;
       }
       setRows((q.data ?? []) as Row[]);
-      // כמה עותקים פנויים לאריזה בכל מוסד (סה"כ) – רמז בלבד; הבדיקה המדויקת במסך האריזה
-      const m = new Map<string, number>();
-      for (const x of (a.data ?? []) as Avail[]) m.set(x.institution_year_id, (m.get(x.institution_year_id) ?? 0) + Math.max(x.allocated - x.packed_open, 0));
-      setAvailByIy(m);
+      // כמה עותקים אפשר לארוז עכשיו לכל הזמנה לפי המלאי הפנוי – רמז בלבד; הבדיקה המדויקת במסך האריזה
+      setCanPack(new Map(((a.data ?? []) as Avail[]).map((x) => [x.order_id, x.can_pack])));
     });
     return () => {
       cancelled = true;
@@ -283,7 +281,7 @@ function BagsScreen() {
                     </td>
                     <td className="px-3 py-3">
                       {r.inst_name} / {r.class_name}
-                      {remaining > 0 && !availByIy.get(r.institution_year_id) && <div className="text-xs text-red-600">אין מלאי מוקצה למוסד</div>}
+                      {remaining > 0 && !canPack.get(r.order_id) && <div className="text-xs text-red-600">אין במלאי את הספרים החסרים</div>}
                     </td>
                     <td className="px-3 py-3">{r.qty_total}</td>
                     <td className="px-3 py-3">
