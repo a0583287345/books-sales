@@ -100,6 +100,15 @@
   רץ בשם המשתמש → הטריגרים הרגילים), מסך `orders/requests/page.tsx`; מיילים `/api/public/change-notify` (פעם אחת לכל שלב)
 - "הזמנה להזמין": `components/online/InviteEmailModal` (`invite_candidates`, `invite_links`), שורת הסרה חובה
 
+## קו טלפוני – ימות המשיח (שלב ו׳)
+- שלוחת API: `src/app/api/ivr/yemot/route.ts` (כתובת עם `?key=` = `YEMOT_SECRET` ב-Vercel). `src/lib/ivr/yemot.ts` – תחביר
+  התשובות (read/record/voice, t-/n-/d-, תווים אסורים); `src/lib/ivr/engine.ts` – מנוע השיחה (מצב לכל שיחה ב-`ivr_calls`)
+- **חריגה מכלל ה-service_role:** אין משתמש בשיחה – השרת עובד עם service_role. ההזמנה רק דרך `ivr_save_order` /
+  `ivr_confirm_order` (definer, רק service_role); שליפות: `ivr_identify`, `ivr_open_institutions`, `ivr_class_books`, `ivr_iy_state`
+- `student_enrollments` – רשימת תלמידים (ת"ז ← מוסד/כיתה לשנה). ברשימה → הזמנה "חדשה"; לא ברשימה → רישום עצמי
+  "ממתינה לאישור" + "לבדיקה"; ניתוק באמצע → נשמר כ"ממתינה" ובשיחה חוזרת מאשרים/בוחרים מחדש. `ivr_settings` – שורה אחת
+- בדיקה מקומית: הדמיית בקשות של ימות המשיח (ApiCallId, ApiPhone, הערך vN שנשאל) מול `next dev` עם `YEMOT_SECRET`
+
 ## הרשאות (במסד)
 - `roles.permissions` / `user_profiles.permission_overrides` = `{perm: 'allowed'|'locked'|'hidden'}`; חסר = מוסתר.
   אפקטיבי = חריגה ?? תפקיד. תפקיד `is_super` – הכול מותר, לא נמחק, תמיד יש לפחות משתמש פעיל אחד בו.

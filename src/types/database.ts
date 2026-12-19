@@ -1003,6 +1003,107 @@ export type Database = {
         }
         Relationships: []
       }
+      ivr_calls: {
+        Row: {
+          call_id: string
+          customer_id: string | null
+          did: string | null
+          ended_at: string | null
+          id: number
+          id_number: string | null
+          name_recording: string | null
+          name_text: string | null
+          order_id: string | null
+          phone: string | null
+          result: string | null
+          started_at: string
+          state: NonNullable<Json>
+          step: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          call_id: string
+          customer_id?: string | null
+          did?: string | null
+          ended_at?: string | null
+          id?: never
+          id_number?: string | null
+          name_recording?: string | null
+          name_text?: string | null
+          order_id?: string | null
+          phone?: string | null
+          result?: string | null
+          started_at?: string
+          state?: NonNullable<Json>
+          step?: string
+          updated_at?: string
+        }
+        Update: {
+          call_id?: string
+          customer_id?: string | null
+          did?: string | null
+          ended_at?: string | null
+          id?: never
+          id_number?: string | null
+          name_recording?: string | null
+          name_text?: string | null
+          order_id?: string | null
+          phone?: string | null
+          result?: string | null
+          started_at?: string
+          state?: NonNullable<Json>
+          step?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ivr_calls_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ivr_calls_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ivr_settings: {
+        Row: {
+          closed_message: string | null
+          enabled: boolean
+          greeting: string | null
+          id: number
+          name_by_voice: boolean
+          office_phone: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_message?: string | null
+          enabled?: boolean
+          greeting?: string | null
+          id?: number
+          name_by_voice?: boolean
+          office_phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          closed_message?: string | null
+          enabled?: boolean
+          greeting?: string | null
+          id?: number
+          name_by_voice?: boolean
+          office_phone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       online_attempts: {
         Row: {
           created_at: string
@@ -1893,6 +1994,69 @@ export type Database = {
           },
         ]
       }
+      student_enrollments: {
+        Row: {
+          class_id: string | null
+          created_at: string
+          customer_id: string
+          id: string
+          institution_year_id: string
+          notes: string | null
+          updated_at: string
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id?: string | null
+          created_at?: string
+          customer_id: string
+          id?: string
+          institution_year_id: string
+          notes?: string | null
+          updated_at?: string
+          year_id: string
+        }
+        Update: {
+          class_id?: string | null
+          created_at?: string
+          customer_id?: string
+          id?: string
+          institution_year_id?: string
+          notes?: string | null
+          updated_at?: string
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_enrollments_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_enrollments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_enrollments_institution_year_id_fkey"
+            columns: ["institution_year_id"]
+            isOneToOne: false
+            referencedRelation: "institution_years"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_enrollments_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       supplier_payments: {
         Row: {
           amount: number
@@ -2402,6 +2566,48 @@ export type Database = {
       is_super_user: { Args: Record<PropertyKey, never>; Returns: boolean }
       israel_today: { Args: Record<PropertyKey, never>; Returns: string }
       item_packed: { Args: { p_item: string }; Returns: number }
+      ivr_class_books: {
+        Args: { p_class: string }
+        Returns: {
+          book_id: string
+          name: string
+          price: number
+          qty: number
+          required: boolean
+        }[]
+      }
+      ivr_confirm_order: {
+        Args: { p_customer: string; p_order: string }
+        Returns: Json
+      }
+      ivr_identify: { Args: { p_id_number: string }; Returns: Json }
+      ivr_iy_state: { Args: { p_iy: string }; Returns: string }
+      ivr_open_institutions: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          iy_id: string
+          name: string
+          number: number
+          sale_day: string
+        }[]
+      }
+      ivr_save_order: {
+        Args: {
+          p_books: string[]
+          p_class: string
+          p_customer: string
+          p_delivery: string
+          p_id_number: string
+          p_name_recording?: string
+          p_name_text?: string
+          p_note?: string
+          p_phone: string
+          p_replace_order?: string
+          p_review?: Json
+          p_status: string
+        }
+        Returns: Json
+      }
       mark_labels_printed: { Args: { p_bags: string[] }; Returns: undefined }
       my_access: { Args: Record<PropertyKey, never>; Returns: Json }
       my_full_name: { Args: Record<PropertyKey, never>; Returns: string }

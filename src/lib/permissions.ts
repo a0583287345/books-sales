@@ -73,6 +73,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { id: 'customers_delete', label: 'מחיקת לקוח', kind: 'action' },
       { id: 'customers_view_contact', label: 'צפייה בטלפונים', kind: 'view' },
       { id: 'customers_view_private', label: 'צפייה בתעודת זהות וכתובת (מידע רגיש)', kind: 'view' },
+      { id: 'students_manage', label: 'רשימות תלמידים למוסדות: ייבוא, עריכה והסרה', kind: 'action' },
     ],
   },
   {
@@ -138,6 +139,13 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { id: 'email_settings', label: 'הגדרות מייל: חשבון Gmail, סיסמת אפליקציה ותבניות', kind: 'action' },
       { id: 'online_links_manage', label: 'ניהול קישורי הזמנה להורים (הפעלה, כיבוי, קוד חדש)', kind: 'action' },
       { id: 'online_changes_approve', label: 'אישור או דחייה של בקשות שינוי מהקישור', kind: 'action' },
+    ],
+  },
+  {
+    title: 'קו טלפוני',
+    permissions: [
+      { id: 'ivr_view', label: 'צפייה ביומן השיחות של הקו הטלפוני', kind: 'view' },
+      { id: 'ivr_settings', label: 'הגדרות הקו הטלפוני (הפעלה, נוסחים, טלפון המשרד)', kind: 'action' },
     ],
   },
   {
