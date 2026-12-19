@@ -277,11 +277,8 @@ async function startBooks(ctx: Ctx, before: Part[] = []): Promise<string> {
   s.books = books;
   s.chosen = [];
   s.optIdx = 0;
-  // כל הרשימה ברצף, ואז: הכול או ספר ספר
-  const list: Part[] = [...before, { t: 'רשימת הספרים' }];
-  for (const bk of books) list.push({ t: bk.name }, ...money(bk.price));
-  list.push({ t: 'סך הכל לכל הרשימה' }, ...money(books.reduce((x, bk) => x + bk.price, 0)));
-  return askMenu(ctx, 'all_or_pick', [{ t: 'להזמנת כל הרשימה הקישו 1 לבחירת ספר ספר הקישו 2' }], ['1', '2'], list);
+  // ישר ספר ספר: כל ספר מוקרא, 1 = להזמנה, 2 = הספר הבא
+  return nextBook(ctx, [...before, { t: 'רשימת הספרים' }]);
 }
 
 function nextBook(ctx: Ctx, before: Part[] = []): Promise<string> | string {
@@ -289,7 +286,7 @@ function nextBook(ctx: Ctx, before: Part[] = []): Promise<string> | string {
   const books = s.books!;
   if (s.optIdx! >= books.length) return afterBooks(ctx, before);
   const bk = books[s.optIdx!];
-  return askMenu(ctx, 'optional', [{ t: bk.name }, ...money(bk.price), { t: 'להזמנה הקישו 1 לדילוג הקישו 2' }], ['1', '2'], before);
+  return askMenu(ctx, 'optional', [{ t: bk.name }, ...money(bk.price), { t: 'להזמנה הקישו 1 לספר הבא הקישו 2' }], ['1', '2'], before);
 }
 
 function afterBooks(ctx: Ctx, before: Part[] = []): Promise<string> | string {
