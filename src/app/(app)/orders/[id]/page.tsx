@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { AlertTriangle, ArrowRight, Ban, Copy, History, Mail, Minus, Plus, Printer, RotateCcw, Save } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthContext';
+import { PhoneSignupReview } from '@/components/ivr/PhoneSignupReview';
 import { PageGuard, Protect } from '@/components/Protect';
 import PhoneLink from '@/components/PhoneLink';
 import { OrderStatusBadge } from '@/components/orders/OrderStatusBadge';
@@ -131,6 +132,9 @@ function OrderScreen() {
     await reload();
   };
 
+  // רישום עצמי בקו הטלפוני (תלמיד שלא ברשימה) – חלון בדיקה עם השמעת השם
+  const phoneSignup = order.needs_review && order.source === 'phone' && String(order.review_details?.name ?? '').includes('רישום עצמי');
+
   const markReviewed = async () => {
     const { error } = await supabase.from('orders').update({ needs_review: false }).eq('id', order.id);
     if (error) return toast.error(dbErrorMessage(error.message));
@@ -211,7 +215,10 @@ function OrderScreen() {
           </p>
         )}
         <PendingChangeBanner orderId={order.id} />
-        {order.needs_review && (
+        {phoneSignup && extra.customer && (
+          <PhoneSignupReview orderId={order.id} orderStatus={order.status} customer={extra.customer} onDone={() => void reload()} />
+        )}
+        {order.needs_review && !phoneSignup && (
           <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 print:hidden">
             <div className="flex flex-wrap items-center gap-2">
               <AlertTriangle className="h-4 w-4" />

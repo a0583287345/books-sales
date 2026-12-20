@@ -120,6 +120,8 @@
   מעודכנת מ-`/api/ivr/settings` (`YEMOT_API_TOKEN`); פעילה רק כש-`transfer_synced_phone` = `transfer_phone`
 - הזמנה קיימת (`existing_mode = edit`): עריכה ברשימה רציפה → `ivr_request_change` = בקשת שינוי (`online_change_requests.source = phone`)
   שמאושרת במסך `orders/requests` כמו בקשה מהקישור. רשימת התלמידים = `student_enrollments`, נערכת בכרטיס הלקוח ובייבוא הלקוחות
+- הקלטת שם (רישום עצמי): נשמרת בימות המשיח (`ivr_calls.name_recording`); השמעה דרך `/api/ivr/recording` (מוריד עם
+  `YEMOT_API_TOKEN`, נתיב רק מהמסד) – `components/ivr/NameRecordingPlayer`, ובמסך ההזמנה `PhoneSignupReview` (שם + אישור בלחיצה)
 - בדיקה מקומית: הדמיית בקשות של ימות המשיח (ApiCallId, ApiPhone, הערך vN שנשאל) מול `next dev` עם `YEMOT_SECRET`
 
 ## הרשאות (במסד)

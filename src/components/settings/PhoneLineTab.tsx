@@ -13,6 +13,7 @@ import { dbErrorMessage } from '@/lib/dbErrors';
 import { callServerApi } from '@/lib/apiClient';
 import { normalizeSearch } from '@/lib/format';
 import { FilterStatus, matches, MultiSelect, SearchBox, useStoredState } from '@/components/filters';
+import { NameRecordingPlayer } from '@/components/ivr/NameRecordingPlayer';
 import { IVR_TEXTS, IVR_TEXT_DEFAULTS, IVR_VAR_HELP, type IvrMode, type IvrTextKey } from '@/lib/ivr/texts';
 
 // =====================================================================
@@ -224,7 +225,11 @@ function CallsTab() {
                       )}
                       {r.id_number && <div className="text-xs text-slate-400">ת״ז {seePrivate ? r.id_number : `•••••${r.id_number.slice(-4)}`}</div>}
                       {r.name_text && <div className="text-xs text-slate-500">אמר: {r.name_text}</div>}
-                      {r.name_recording && <div className="text-xs text-slate-500">הקלטת שם: {r.name_recording}</div>}
+                      {r.name_recording && (
+                        <div className="mt-1">
+                          <NameRecordingPlayer call={r.id} compact />
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-2.5">
                       <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${RESULT_TONE[key] ?? 'bg-slate-100 text-slate-700'}`}>{resultLabel(r.result)}</span>
