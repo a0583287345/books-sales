@@ -2576,6 +2576,7 @@ export type Database = {
         }[]
       }
       has_permission: { Args: { p: string }; Returns: boolean }
+      home_stats: { Args: { p_year: string }; Returns: Json }
       institution_finance: {
         Args: { p_year: string }
         Returns: {

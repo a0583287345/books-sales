@@ -1,35 +1,27 @@
 import { supabase } from '@/lib/supabase';
 
 // =====================================================================
-// מחסן: שקיות, משלוחים למוסד, מסירה
+// מחסן: שקיות ומסירה ללקוח
 // =====================================================================
 
 export type BagStatus = 'picking' | 'picked' | 'checked' | 'ready' | 'delivered' | 'cancelled';
 
 export const BAG_STATUS_LABELS: Record<BagStatus, string> = {
   picking: 'בליקוט',
-  picked: 'לוקטה',
-  checked: 'נבדקה',
-  ready: 'מוכנה למסירה',
+  picked: 'ממתינה לאיסוף', // ישן – היום סיום אריזה = ready
+  checked: 'ממתינה לאיסוף', // ישן
+  ready: 'ממתינה לאיסוף',
   delivered: 'נמסרה',
   cancelled: 'פורקה',
 };
 
 export const BAG_STATUS_STYLES: Record<BagStatus, string> = {
   picking: 'bg-amber-100 text-amber-800',
-  picked: 'bg-blue-100 text-blue-800',
-  checked: 'bg-indigo-100 text-indigo-800',
+  picked: 'bg-teal-100 text-teal-800',
+  checked: 'bg-teal-100 text-teal-800',
   ready: 'bg-teal-100 text-teal-800',
   delivered: 'bg-emerald-100 text-emerald-800',
   cancelled: 'bg-slate-200 text-slate-500 line-through',
-};
-
-export type DeliveryStatus = 'planned' | 'sent' | 'delivered' | 'cancelled';
-export const DELIVERY_STATUS_LABELS: Record<DeliveryStatus, string> = {
-  planned: 'בתכנון',
-  sent: 'יצא לדרך',
-  delivered: 'נמסר למוסד',
-  cancelled: 'בוטל',
 };
 
 export type PackItem = {
@@ -38,6 +30,7 @@ export type PackItem = {
   book_name: string;
   book_code: string;
   qty: number;
+  unit_price: number;
   packed: number;
   delivered: number;
   /** פנוי לאריזה במלאי (מלאי − ארוז בשקיות שלא נמסרו, כל המוסדות) */
@@ -70,9 +63,12 @@ export type PackDetails = {
     student_name: string;
     customer_name: string;
     customer_phone: string | null;
+    id_number: string | null;
     institution_year_id: string;
     inst_name: string;
     class_name: string;
+    subtotal: number;
+    discount: number;
     total: number;
     paid_amount: number;
     balance: number;
@@ -131,6 +127,7 @@ export type LabelData = {
   customer_name: string;
   inst_name: string;
   class_name: string;
+  id_number: string | null;
   delivery_method: 'pickup' | 'institution_day';
   balance: number;
   total: number;

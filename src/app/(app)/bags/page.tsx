@@ -19,7 +19,7 @@ import { openLabels } from '@/lib/warehouse';
 
 export default function BagsPage() {
   return (
-    <PageGuard permId={['picking_do', 'bags_check', 'labels_print']}>
+    <PageGuard permId={['picking_do', 'labels_print']}>
       <BagsScreen />
     </PageGuard>
   );
@@ -46,9 +46,8 @@ type Avail = { order_id: string; can_pack: number };
 
 const VIEWS = [
   ['todo', 'לאריזה'],
-  ['open', 'בליקוט'],
   ['partial', 'ארוזות חלקית'],
-  ['ready', 'מוכנות'],
+  ['ready', 'ממתינות לאיסוף'],
   ['delivered', 'נמסרו'],
   ['all', 'הכול'],
 ] as const;
@@ -56,13 +55,13 @@ type View = (typeof VIEWS)[number][0];
 
 /**
  * השלב של ההזמנה – כל הזמנה בלשונית אחת בלבד (נבדק לפי הסדר):
- * נמסרו – כל הספרים נמסרו · בליקוט – יש שקית שעוד לא סומנה מוכנה · מוכנות – הכול בשקיות מוכנות/שנמסרו, בלי חוסר ·
- * ארוזות חלקית – יש שקית מוכנה/שנמסרה אבל חסרים ספרים · לאריזה – לא נארז כלום (חוץ מ"ממתינה לאישור").
+ * נמסרו – כל הספרים נמסרו · ממתינות לאיסוף – הכול בשקיות מוכנות/שנמסרו, בלי חוסר ·
+ * ארוזות חלקית – נארז חלק (או שקית ישנה שנשארה בליקוט) · לאריזה – לא נארז כלום (חוץ מ"ממתינה לאישור").
  * null = מופיעה רק ב"הכול" (ממתינה לאישור / בלי ספרים פעילים)
  */
 function stageOf(r: Row): Exclude<View, 'all'> | null {
   if (r.qty_total > 0 && r.qty_delivered >= r.qty_total) return 'delivered';
-  if (r.bags_open > 0) return 'open';
+  if (r.bags_open > 0) return 'partial';
   if (r.qty_total > 0 && r.qty_packed >= r.qty_total) return 'ready';
   if (r.qty_packed > 0) return 'partial';
   if (r.qty_total > 0 && r.order_status !== 'pending') return 'todo';
@@ -95,7 +94,7 @@ function BagsScreen() {
   const [mailIds, setMailIds] = useState<string[] | null>(null);
   const yearId = year?.id ?? null;
   const [f, setF] = useStoredState(yearId ? `bags:${yearId}` : null, DEFAULT_FILTERS);
-  const view = f.view;
+  const view: View = VIEWS.some(([k]) => k === f.view) ? f.view : 'todo';
 
   useEffect(() => {
     if (!yearId) return;
@@ -339,13 +338,12 @@ function CheckBox({ on, onClick, label }: { on: boolean; onClick: () => void; la
 }
 
 type BagLite = { id: string; status: string; label_printed_at: string | null };
-type PrintKind = 'ready' | 'unprinted' | 'packed';
+type PrintKind = 'unprinted' | 'packed';
 
 const PACKED = ['picked', 'checked', 'ready'];
 const PRINT_KINDS: { key: PrintKind; label: string; test: (b: BagLite) => boolean }[] = [
-  { key: 'ready', label: 'כל השקיות המוכנות למסירה', test: (b) => b.status === 'ready' },
-  { key: 'unprinted', label: 'שקיות ארוזות שעוד לא הודפסה להן מדבקה', test: (b) => PACKED.includes(b.status) && !b.label_printed_at },
-  { key: 'packed', label: 'כל השקיות הארוזות (שלא נמסרו)', test: (b) => PACKED.includes(b.status) },
+  { key: 'unprinted', label: 'שקיות שעוד לא הודפסה להן מדבקה', test: (b) => PACKED.includes(b.status) && !b.label_printed_at },
+  { key: 'packed', label: 'כל השקיות שממתינות לאיסוף', test: (b) => PACKED.includes(b.status) },
 ];
 
 /** הדפסת מדבקות בבת אחת להזמנות שברשימה (או לנבחרות) */
@@ -361,7 +359,7 @@ function PrintLabelsModal({
   onGo: (ids: string[]) => void;
 }) {
   const [bags, setBags] = useState<BagLite[] | null>(null);
-  const [kind, setKind] = useState<PrintKind>('ready');
+  const [kind, setKind] = useState<PrintKind>('unprinted');
 
   useEffect(() => {
     let cancelled = false;

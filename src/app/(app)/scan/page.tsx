@@ -15,7 +15,7 @@ import { toast } from '@/components/Toaster';
 
 export default function ScanPage() {
   return (
-    <PageGuard permId={['picking_do', 'bags_check', 'pickups_do', 'labels_print']}>
+    <PageGuard permId={['picking_do', 'pickups_do', 'labels_print']}>
       <ScanScreen />
     </PageGuard>
   );
@@ -60,6 +60,12 @@ function ScanScreen() {
     [router, year]
   );
 
+  // הסורק קורא תמיד לגרסה העדכנית (בלי להפעיל מחדש את המצלמה כשהשנה נטענת)
+  const goRef = useRef(go);
+  useEffect(() => {
+    goRef.current = go;
+  }, [go]);
+
   const stop = useCallback(() => {
     scannerRef.current?.stop();
     scannerRef.current?.destroy();
@@ -67,11 +73,12 @@ function ScanScreen() {
     setOn(false);
   }, []);
 
-  const start = async () => {
-    if (!videoRef.current) return;
+  const start = useCallback(async () => {
+    if (!videoRef.current || scannerRef.current) return;
     try {
       const { default: QrScanner } = await import('qr-scanner');
-      const scanner = new QrScanner(videoRef.current, (r) => void go(r.data), {
+      if (!videoRef.current || scannerRef.current) return;
+      const scanner = new QrScanner(videoRef.current, (r) => void goRef.current(r.data), {
         preferredCamera: 'environment',
         highlightScanRegion: true,
         highlightCodeOutline: true,
@@ -79,14 +86,19 @@ function ScanScreen() {
       });
       scannerRef.current = scanner;
       await scanner.start();
-      setOn(true);
+      if (scannerRef.current === scanner) setOn(true);
     } catch {
       toast.error('לא ניתן לפתוח את המצלמה. יש לאשר גישה למצלמה בדפדפן.');
       stop();
     }
-  };
+  }, [stop]);
 
-  useEffect(() => stop, [stop]);
+  // המצלמה נפתחת מיד כשנכנסים למסך
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- המצלמה היא מערכת חיצונית; המצב מתעדכן רק אחרי שנפתחה
+    void start();
+    return stop;
+  }, [start, stop]);
 
   return (
     <div className="mx-auto max-w-xl space-y-4">

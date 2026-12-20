@@ -14,7 +14,6 @@ export const ORDER_STATUSES = [
   'preparing',
   'partial',
   'ready',
-  'sent',
   'delivered',
   'cancelled',
 ] as const;
@@ -25,8 +24,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   new: 'חדשה',
   preparing: 'בליקוט',
   partial: 'מוכנה חלקית',
-  ready: 'מוכנה',
-  sent: 'הועברה ליום המכירה',
+  ready: 'ממתינה לאיסוף',
   delivered: 'נמסרה',
   cancelled: 'בוטלה',
 };
@@ -35,10 +33,9 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 export const ORDER_STATUS_HINTS: Record<OrderStatus, string> = {
   pending: 'ממתינה לאישור המשרד – לא מגיעה למחסן',
   new: 'עוד לא התחילו לארוז',
-  preparing: 'יש שקית שעוד לא סומנה מוכנה',
+  preparing: 'יש שקית שהאריזה שלה לא הסתיימה',
   partial: 'יש שקית מוכנה (או שנמסרה) אבל חסרים ספרים',
-  ready: 'כל הספרים בשקיות מוכנות, בלי חוסר',
-  sent: 'השקיות יצאו עם משלוח ליום המכירה במוסד',
+  ready: 'כל הספרים ארוזים, בלי חוסר – ממתינה לאיסוף',
   delivered: 'כל הספרים נמסרו',
   cancelled: 'ההזמנה בוטלה',
 };
@@ -49,13 +46,12 @@ export const ORDER_STATUS_STYLES: Record<OrderStatus, string> = {
   preparing: 'bg-orange-100 text-orange-800',
   partial: 'bg-yellow-100 text-yellow-800',
   ready: 'bg-teal-100 text-teal-800',
-  sent: 'bg-cyan-100 text-cyan-800',
   delivered: 'bg-emerald-100 text-emerald-800',
   cancelled: 'bg-slate-200 text-slate-600 line-through',
 };
 
 /** סטטוסים שבהם הספרים כבר בתהליך הכנה/מסירה – ביטול מציג אזהרה */
-export const ADVANCED_STATUSES: OrderStatus[] = ['preparing', 'partial', 'ready', 'sent', 'delivered'];
+export const ADVANCED_STATUSES: OrderStatus[] = ['preparing', 'partial', 'ready', 'delivered'];
 
 export type DeliveryMethod = 'pickup' | 'institution_day';
 export const DELIVERY_LABELS: Record<DeliveryMethod, string> = {

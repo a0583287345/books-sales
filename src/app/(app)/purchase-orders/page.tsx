@@ -111,7 +111,7 @@ function PurchaseOrdersScreen() {
 
   return (
     <div>
-      <PageHeader title={`הזמנות רכש – ${year.name}`}>
+      <PageHeader title={`הזמנות מספקים – ${year.name}`}>
         <Protect permId="po_manage">
           <Link href="/purchase-orders/plan" className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">
             <ClipboardList className="h-4 w-4" /> תכנון רכש / הזמנה חדשה

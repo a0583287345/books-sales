@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, Boxes, ClipboardList, FileSpreadsheet, Printer, School, ShoppingCart, Truck, Wallet } from 'lucide-react';
+import { BarChart3, Boxes, ClipboardList, FileSpreadsheet, Printer, School, ShoppingCart, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthContext';
 import { useYear } from '@/components/YearContext';
@@ -28,7 +28,6 @@ const LINKS = [
   { href: '/purchase-orders/plan', icon: ClipboardList, title: 'מה עוד צריך להזמין מכל ספק', desc: 'תכנון רכש', perm: 'po_manage' },
   { href: '/orders', icon: ShoppingCart, title: 'הזמנות לפי מוסד / כיתה / סטטוס', desc: 'סינון + אקסל', perm: 'orders_view' },
   { href: '/classes', icon: School, title: 'רשימות ספרים לכיתה / למוסד', desc: 'הדפסה + אקסל', perm: 'classes_view' },
-  { href: '/shipments', icon: Truck, title: 'דוחות אספקה למוסדות', desc: 'בתוך כל משלוח – הדפסה עם חתימה', perm: 'shipments_view' },
   { href: '/finance', icon: Wallet, title: 'כספים: סיכום, חובות, תשלומים, ספקים, הוצאות', desc: 'לפי שנה, מוסד, ספק וסוג הוצאה', perm: 'finance_view' },
 ];
 

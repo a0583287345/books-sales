@@ -36,8 +36,7 @@ type PickupRow = {
 };
 
 const VIEWS = [
-  ['ready', 'מוכנות למסירה'],
-  ['waiting', 'לא נמסרו'],
+  ['ready', 'ממתינות לאיסוף'],
   ['delivered', 'נמסרו'],
   ['all', 'הכול'],
 ] as const;
@@ -53,6 +52,8 @@ const PAY_OPTIONS = [
 
 const classKey = (r: PickupRow) => `${r.institution_year_id}|${r.class_name}`;
 const fullyDelivered = (r: PickupRow) => r.qty_total > 0 && r.qty_delivered >= r.qty_total;
+/** ממתינות לאיסוף = יש שקית מוכנה שלא נמסרה; נמסרו = נמסר משהו */
+const inView = (r: PickupRow, v: View) => (v === 'ready' ? r.bags_ready > 0 : v === 'delivered' ? r.qty_delivered > 0 : true);
 
 export function PickupTab() {
   const { year } = useYear();
@@ -65,6 +66,7 @@ export function PickupTab() {
   const [reloadKey, setReloadKey] = useState(0);
   const yearId = year?.id ?? null;
   const [f, setF] = useStoredState(yearId ? `pickup:${yearId}` : null, DEFAULTS);
+  const view: View = VIEWS.some(([k]) => k === f.view) ? f.view : 'ready';
 
   useEffect(() => {
     if (!yearId) return;
@@ -119,15 +121,12 @@ export function PickupTab() {
       if (!matches(f.cls, classKey(r))) return false;
       if (f.pay.length && !f.pay.includes(r.balance > 0 ? 'debt' : 'paid')) return false;
       if (searching) return found?.has(r.order_id) ?? false; // בחיפוש – מכל המצבים
-      if (f.view === 'ready') return r.bags_ready > 0;
-      if (f.view === 'waiting') return !fullyDelivered(r);
-      if (f.view === 'delivered') return r.qty_delivered > 0;
-      return true;
+      return inView(r, view);
     });
     return list.sort(
       (a, b) => heCompare(a.inst_name, b.inst_name) || heCompare(a.class_name, b.class_name) || heCompare(a.student_name, b.student_name)
     );
-  }, [rows, f, searching, found]);
+  }, [rows, f, view, searching, found]);
 
   // קיבוץ לפי מוסד → כיתה
   const groups = useMemo(() => {
@@ -171,9 +170,10 @@ export function PickupTab() {
             type="button"
             onClick={() => setF({ view: v })}
             disabled={searching}
-            className={`rounded-full px-4 py-2 text-sm disabled:opacity-40 ${f.view === v ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}
+            className={`rounded-full px-4 py-2 text-sm disabled:opacity-40 ${view === v ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}
           >
             {label}
+            {v !== 'all' && rows && <span className={view === v ? 'text-blue-100' : 'text-slate-400'}> ({rows.filter((r) => inView(r, v)).length})</span>}
           </button>
         ))}
         <MultiSelect label="מוסד" options={instOptions} value={f.inst} onChange={(inst) => setF({ inst, cls: [] })} />
@@ -209,7 +209,7 @@ export function PickupTab() {
                       <div className="text-xs text-slate-500">הזמנה {r.order_number}</div>
                     </div>
                     <div className="flex flex-wrap gap-1 text-sm">
-                      {r.bags_ready > 0 && <span className="rounded-full bg-teal-100 px-2 py-0.5 text-teal-800">{r.bags_ready} מוכנות</span>}
+                      {r.bags_ready > 0 && <span className="rounded-full bg-teal-100 px-2 py-0.5 text-teal-800">{r.bags_ready === 1 ? 'שקית ממתינה' : `${r.bags_ready} שקיות ממתינות`}</span>}
                       {r.bags_open > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">{r.bags_open} בהכנה</span>}
                       {done && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">נמסרה</span>}
                       {!done && r.qty_delivered > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">נמסרה חלקית</span>}

@@ -8,7 +8,7 @@ import { useAuth } from '@/components/AuthContext';
 import { useYear, YEAR_STATUS_LABELS } from '@/components/YearContext';
 import { toast } from '@/components/Toaster';
 import { supabase } from '@/lib/supabase';
-import { isNavGroup, NAV_ITEMS, type NavGroup, type NavItem } from '@/lib/navigation';
+import { isNavGroup, NAV_SECTIONS, type NavEntry, type NavGroup, type NavItem } from '@/lib/navigation';
 import type { PermissionState } from '@/lib/permissions';
 
 /** מצב הפריט בתפריט: מותר אם אחת ההרשאות מותרת; חסום אם אחת חסומה; אחרת מוסתר */
@@ -164,9 +164,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const entryVisible = (e: NavEntry) =>
+    isNavGroup(e) ? e.items.some((i) => navState(i, stateOf) !== 'hidden') : navState(e, stateOf) !== 'hidden';
+
   const nav = (
     <nav className="flex flex-col gap-0.5 p-2">
-      {NAV_ITEMS.map((e) => (isNavGroup(e) ? renderGroup(e) : renderItem(e)))}
+      {NAV_SECTIONS.filter((sec) => sec.some(entryVisible)).map((sec, i) => (
+        <div key={i} className={`flex flex-col gap-0.5 ${i > 0 ? 'mt-1.5 border-t border-slate-100 pt-1.5' : ''}`}>
+          {sec.map((e) => (isNavGroup(e) ? renderGroup(e) : renderItem(e)))}
+        </div>
+      ))}
     </nav>
   );
 

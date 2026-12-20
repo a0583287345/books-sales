@@ -108,16 +108,13 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     title: 'מחסן: ליקוט ושקיות',
     permissions: [
       { id: 'picking_do', label: 'ליקוט והכנת שקיות', kind: 'action' },
-      { id: 'bags_check', label: 'בדיקת שקית ואישור שמוכנה', kind: 'action' },
       { id: 'labels_print', label: 'הדפסת מדבקות', kind: 'action' },
     ],
   },
   {
-    title: 'משלוחים ואיסופים',
+    title: 'מסירה ללקוח',
     permissions: [
-      { id: 'shipments_view', label: 'צפייה במשלוחים', kind: 'view' },
-      { id: 'shipments_manage', label: 'יצירה ועדכון של משלוחים', kind: 'action' },
-      { id: 'pickups_do', label: 'מסירה באיסוף עצמי', kind: 'action' },
+      { id: 'pickups_do', label: 'מסירת שקיות ללקוח', kind: 'action' },
     ],
   },
   {

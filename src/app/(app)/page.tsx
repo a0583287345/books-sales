@@ -2,14 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Boxes, ClipboardList, PackageOpen, School, ShoppingBag, ShoppingCart, Truck, Wallet } from 'lucide-react';
+import { BookOpen, Boxes, HandHeart, PackageOpen, School, ShoppingBag, ShoppingCart, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthContext';
 import { useYear } from '@/components/YearContext';
 import { LockedPage } from '@/components/Protect';
 import { Spinner } from '@/components/ui';
 import { money } from '@/lib/format';
-import { ORDER_STATUS_LABELS, ORDER_STATUSES } from '@/lib/orders';
 
 // =====================================================================
 // מסך ראשי – תמונת מצב לשנה הנבחרת (סעיף 17 באפיון)
@@ -17,17 +16,17 @@ import { ORDER_STATUS_LABELS, ORDER_STATUSES } from '@/lib/orders';
 
 type Stats = {
   institutions: number;
-  orders: number;
-  orders_by_status: Record<string, number>;
-  orders_unhandled: number;
+  orders_active: number;
+  orders_total: number;
+  orders_pending: number;
+  orders_to_prepare: number;
+  orders_partial: number;
+  orders_ready: number;
   books_missing: number;
+  books_in_stock: number;
+  books_coming: number;
   books_to_order: number;
-  po_open: number;
-  orders_to_pack: number;
-  bags_in_progress: number;
-  bags_ready: number;
-  deliveries_open: number;
-  money: { sales_total: number; received: number; open_debt: number; expenses: number; supplier_owed: number } | null;
+  debt: { amount: number; orders: number } | null;
 };
 
 export default function Home() {
@@ -56,7 +55,7 @@ function Dashboard({ name }: { name?: string }) {
   useEffect(() => {
     if (!yearId) return;
     let cancelled = false;
-    void supabase.rpc('dashboard_stats', { p_year: yearId }).then(({ data }) => !cancelled && setS((data as unknown as Stats) ?? null));
+    void supabase.rpc('home_stats', { p_year: yearId }).then(({ data }) => !cancelled && setS((data as unknown as Stats) ?? null));
     return () => {
       cancelled = true;
     };
@@ -80,43 +79,65 @@ function Dashboard({ name }: { name?: string }) {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile href="/institutions" icon={<School />} label="מוסדות פעילים" value={s.institutions} />
-        <Tile href="/orders" icon={<ShoppingCart />} label="הזמנות" value={s.orders} sub={s.orders_unhandled ? `${s.orders_unhandled} ממתינות לטיפול` : 'הכול בטיפול'} alert={s.orders_unhandled > 0} />
-        <Tile href="/inventory" icon={<Boxes />} label="ספרים חסרים למוסדות" value={s.books_missing} sub={s.books_to_order ? `${s.books_to_order} עוד לא הוזמנו מספקים` : 'הכול הוזמן'} alert={s.books_to_order > 0} />
-        <Tile href="/purchase-orders" icon={<PackageOpen />} label="הזמנות רכש פתוחות" value={s.po_open} />
-        <Tile href="/bags" icon={<ShoppingBag />} label="הזמנות שממתינות לאריזה" value={s.orders_to_pack} sub={s.bags_in_progress ? `${s.bags_in_progress} שקיות בליקוט / לבדיקה` : undefined} />
-        <Tile href="/shipments" icon={<Truck />} label="שקיות מוכנות שלא נמסרו" value={s.bags_ready} sub={s.deliveries_open ? `${s.deliveries_open} משלוחים למוסדות פתוחים` : undefined} />
-        {s.money && (
-          <>
-            <Tile href="/finance" icon={<Wallet />} label="חובות פתוחים" value={money(s.money.open_debt)} alert={s.money.open_debt > 0} />
-            <Tile
-              href="/finance"
-              icon={<Wallet />}
-              label="הכנסות / הוצאות"
-              value={money(s.money.received)}
-              sub={`מכירות ${money(s.money.sales_total)} · הוצאות ${money(s.money.expenses)} · לספקים ${money(s.money.supplier_owed)}`}
-            />
-          </>
+        <Tile
+          href="/orders"
+          icon={<ShoppingCart />}
+          label="הזמנות פעילות"
+          value={s.orders_active}
+          sub={s.orders_pending ? `${s.orders_pending} ממתינות לאישור` : `מתוך ${s.orders_total} הזמנות (כולל שנמסרו)`}
+          alert={s.orders_pending > 0}
+        />
+        <Tile
+          href="/inventory"
+          icon={<Boxes />}
+          label="ספרים חסרים"
+          value={s.books_missing}
+          lines={
+            s.books_missing
+              ? [
+                  s.books_in_stock ? `${s.books_in_stock} במלאי – אפשר לארוז` : '',
+                  s.books_coming ? `${s.books_coming} הוזמנו מספקים` : '',
+                  s.books_to_order ? `${s.books_to_order} צריך להזמין` : 'הכול הוזמן',
+                ].filter(Boolean)
+              : ['אין חוסרים']
+          }
+          alert={s.books_to_order > 0}
+        />
+        {s.debt && (
+          <Tile
+            href="/finance"
+            icon={<Wallet />}
+            label="חובות"
+            value={money(s.debt.amount)}
+            sub={s.debt.orders ? `${s.debt.orders} הזמנות עם יתרה לתשלום` : 'אין חובות'}
+            alert={s.debt.amount > 0}
+          />
         )}
-      </div>
-
-      <div className="rounded-xl bg-white p-4 shadow-sm">
-        <h2 className="mb-3 flex items-center gap-2 font-semibold">
-          <ClipboardList className="h-4 w-4 text-slate-500" /> הזמנות לפי סטטוס
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          {ORDER_STATUSES.filter((st) => s.orders_by_status[st]).map((st) => (
-            <span key={st} className="rounded-lg bg-slate-100 px-3 py-1.5 text-sm">
-              {ORDER_STATUS_LABELS[st]}: <b>{s.orders_by_status[st]}</b>
-            </span>
-          ))}
-          {Object.keys(s.orders_by_status).length === 0 && <span className="text-sm text-slate-400">אין עדיין הזמנות</span>}
-        </div>
+        <Tile href="/bags" icon={<ShoppingBag />} label="הזמנות להכנה" value={s.orders_to_prepare} sub="עוד לא נארז כלום" />
+        <Tile href="/bags" icon={<PackageOpen />} label="הוכנו חלקית" value={s.orders_partial} sub="חסרים ספרים להשלמה" />
+        <Tile href="/shipments" icon={<HandHeart />} label="מוכנות ולא נמסרו" value={s.orders_ready} sub="ממתינות לאיסוף" />
       </div>
     </div>
   );
 }
 
-function Tile({ href, icon, label, value, sub, alert }: { href: string; icon: React.ReactNode; label: string; value: number | string; sub?: string; alert?: boolean }) {
+function Tile({
+  href,
+  icon,
+  label,
+  value,
+  sub,
+  lines,
+  alert,
+}: {
+  href: string;
+  icon: React.ReactNode;
+  label: string;
+  value: number | string;
+  sub?: string;
+  lines?: string[];
+  alert?: boolean;
+}) {
   return (
     <Link href={href} className="flex gap-3 rounded-xl bg-white p-4 shadow-sm transition hover:shadow-md">
       <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg [&>svg]:h-5 [&>svg]:w-5 ${alert ? 'bg-red-50 text-red-600' : 'bg-blue-50 text-blue-600'}`}>{icon}</span>
@@ -124,6 +145,11 @@ function Tile({ href, icon, label, value, sub, alert }: { href: string; icon: Re
         <span className="block text-sm text-slate-500">{label}</span>
         <span className={`block text-2xl font-bold ${alert ? 'text-red-600' : ''}`}>{value}</span>
         {sub && <span className="block truncate text-xs text-slate-400">{sub}</span>}
+        {lines?.map((l) => (
+          <span key={l} className="block truncate text-xs text-slate-500">
+            {l}
+          </span>
+        ))}
       </span>
     </Link>
   );

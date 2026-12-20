@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { PhoneCall, RotateCcw, Save, Settings2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthContext';
-import { PageGuard, Protect } from '@/components/Protect';
+import { Protect } from '@/components/Protect';
 import PhoneLink from '@/components/PhoneLink';
-import { Button, EmptyState, Field, inputClass, PageHeader, Spinner } from '@/components/ui';
+import { Button, EmptyState, Field, inputClass, Spinner } from '@/components/ui';
 import { toast } from '@/components/Toaster';
 import { dbErrorMessage } from '@/lib/dbErrors';
 import { callServerApi } from '@/lib/apiClient';
@@ -16,21 +16,14 @@ import { FilterStatus, matches, MultiSelect, SearchBox, useStoredState } from '@
 import { IVR_TEXTS, IVR_TEXT_DEFAULTS, IVR_VAR_HELP, type IvrMode, type IvrTextKey } from '@/lib/ivr/texts';
 
 // =====================================================================
-// קו טלפוני (ימות המשיח): יומן שיחות + הגדרות, מצבים ונוסחי ההקראה.
+// קו טלפוני (ימות המשיח) – לשונית בהגדרות: יומן שיחות + הגדרות, מצבים ונוסחי ההקראה.
 // השרת (/api/ivr/yemot) קורא את ההגדרות בכל שיחה – שינוי נכנס לתוקף מהשיחה הבאה.
 // =====================================================================
 
-export default function PhoneLinePage() {
-  return (
-    <PageGuard permId={['ivr_view', 'ivr_settings']}>
-      <PhoneLineScreen />
-    </PageGuard>
-  );
-}
-
 type Tab = 'calls' | 'settings';
 
-function PhoneLineScreen() {
+/** לשונית "קו טלפוני" בהגדרות: יומן שיחות + הגדרות ונוסחים */
+export function PhoneLineTab() {
   const { hasPermission } = useAuth();
   const canSettings = hasPermission('ivr_settings');
   const canView = hasPermission('ivr_view');
@@ -41,8 +34,7 @@ function PhoneLineScreen() {
   ];
   return (
     <div>
-      <PageHeader title="קו טלפוני" />
-      <div className="mb-4 flex gap-1 border-b border-slate-200">
+      <div className="mb-4 flex gap-1">
         {tabs
           .filter(([, , ok]) => ok)
           .map(([t, label]) => (
@@ -50,7 +42,7 @@ function PhoneLineScreen() {
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className={`whitespace-nowrap border-b-2 px-5 py-3 text-base ${tab === t ? 'border-blue-600 font-semibold text-blue-700' : 'border-transparent text-slate-600'}`}
+              className={`whitespace-nowrap rounded-full px-4 py-2 text-sm ${tab === t ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}
             >
               {label}
             </button>

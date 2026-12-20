@@ -14,7 +14,7 @@
   DateInput, PhoneLink, logger, permissions) לבנות אותו באותה צורה.
 
 ## מבנה
-- `src/app/(app)/` – כל המסכים הפנימיים בתוך `AppShell` (תפריט צד לפי הרשאות, `src/lib/navigation.ts`)
+- `src/app/(app)/` – כל המסכים הפנימיים בתוך `AppShell` (תפריט צד לפי הרשאות, `src/lib/navigation.ts` – `NAV_SECTIONS`, קטעים עם קו מפריד)
 - `src/app/login/` – התחברות; `src/proxy.ts` – משתמש לא מחובר מועבר ל-`/login` (בצד השרת)
 - `src/lib/permissions.ts` – **רשימת כל ההרשאות (מקור יחיד)** + `effectiveState` (זהה ל-`permission_state` במסד)
 - `src/components/AuthContext.tsx` – `useAuth()`: `access` (מ-`rpc('my_access')`), `stateOf`, `hasPermission`, `requirePermission`
@@ -69,8 +69,10 @@
   כרטיסים שמסננים, פירוט בחלון; כל המספרים באקסל
 
 ## מחסן (שלב ד׳)
-- `src/lib/warehouse.ts` – סטטוסי שקית/משלוח, `fetchPackDetails`, `bagUrl` (QR = `/b/<קוד>`)
-- מסכים: `bags/{page,order/[id]/page,labels/page}.tsx`, `b/[code]/page.tsx`, `scan/page.tsx` (qr-scanner), `shipments/{page,[id]/page}.tsx`;
+- `src/lib/warehouse.ts` – סטטוסי שקית, `fetchPackDetails`, `bagUrl` (QR = `/b/<קוד>`), `openLabels`
+- **שקית:** סיום אריזה (`save_bag`) = ישר `ready` ("ממתינה לאיסוף"); אין בדיקה/חזרה לליקוט; פירוק = `cancelled` (נשמר, מוסתר).
+  `picked`/`checked`/`picking` – רק נתונים ישנים. **אין משלוחים למוסדות** (בוטלו 2026-12-20; `institution_deliveries` נשארה במסד, בלי מסך)
+- מסכים: `bags/{page,order/[id]/page,labels/page}.tsx`, `b/[code]/page.tsx`, `scan/page.tsx` (qr-scanner, המצלמה נפתחת מיד), `shipments/page.tsx` (= "מסירה" ללקוח);
   `src/components/warehouse/{PickupTab,DeliverOrderModal}.tsx` (מסירה = חלון אחד: תשלום + שקיות; `openLabels` להדפסה מרובה)
 - כל שינוי בשקיות/משלוחים – רק דרך פונקציות במסד (אין מדיניות כתיבה על הטבלאות); נתונים לעובדים דרך פונקציות
   definer (`packing_queue`, `order_pack_details`...) כדי שלא יצטרכו הרשאת הזמנות/לקוחות
@@ -79,7 +81,7 @@
 ## כספים (שלב ה׳)
 - `src/lib/finance.ts` – אמצעי תשלום, סוגי רשומות, קטגוריות הוצאה; `src/components/finance/OrderPayments.tsx`
   (`OrderPayments` במסך ההזמנה, `PaymentModal` גם במסך המסירה)
-- מסכים: `finance/page.tsx` (5 לשוניות), `reports/page.tsx`, המסך הראשי `(app)/page.tsx` (`rpc('dashboard_stats')`)
+- מסכים: `finance/page.tsx` (5 לשוניות), `reports/page.tsx`, המסך הראשי `(app)/page.tsx` (`rpc('home_stats')`; `dashboard_stats` הישנה לא בשימוש)
 - תשלומים – רק דרך פונקציות (`record_payment`, `refund_payment`, `transfer_credit`, `void_payment`); אין מחיקה
 - `apply_migration` עובר כשהקובץ רק יוצר דברים חדשים (`create function` ולא `create or replace` על קיים)
 
@@ -113,7 +115,7 @@
   `ivr_confirm_order` (definer, רק service_role); שליפות: `ivr_identify`, `ivr_open_institutions`, `ivr_class_books`, `ivr_iy_state`
 - `student_enrollments` – רשימת תלמידים (ת"ז ← מוסד/כיתה לשנה). ברשימה → הזמנה "חדשה"; לא ברשימה → רישום עצמי
   "ממתינה לאישור" + "לבדיקה"; ניתוק באמצע → נשמר כ"ממתינה" ובשיחה חוזרת מאשרים/בוחרים מחדש. `ivr_settings` – שורה אחת
-- מסך `phone-line/page.tsx`: יומן שיחות + הגדרות (`ivr_settings`: מצבים, טלפונים, `texts` = נוסחים). כל משפט בשיחה דרך
+- לשונית "קו טלפוני" בהגדרות (`components/settings/PhoneLineTab.tsx`): יומן שיחות + הגדרות (`ivr_settings`: מצבים, טלפונים, `texts` = נוסחים). כל משפט בשיחה דרך
   `say(ctx, key, vars)` ב-engine – נוסח חדש = מפתח חדש ב-`lib/ivr/texts.ts`. העברה לנציג = `go_to_folder=/8` (שלוחת routing),
   מעודכנת מ-`/api/ivr/settings` (`YEMOT_API_TOKEN`); פעילה רק כש-`transfer_synced_phone` = `transfer_phone`
 - הזמנה קיימת (`existing_mode = edit`): עריכה ברשימה רציפה → `ivr_request_change` = בקשת שינוי (`online_change_requests.source = phone`)

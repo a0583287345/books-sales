@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, ArrowRight, CheckCircle2, ClipboardCheck, HandHeart, Minus, PackagePlus, Pencil, Plus, Printer, Tag, Undo2, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowRight, HandHeart, Minus, PackagePlus, Pencil, Plus, Printer, Tag, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthContext';
 import { PageGuard, Protect } from '@/components/Protect';
@@ -14,11 +14,11 @@ import { toast } from '@/components/Toaster';
 import { dbErrorMessage } from '@/lib/dbErrors';
 import { formatDate, money } from '@/lib/format';
 import { DELIVERY_LABELS, type OrderStatus } from '@/lib/orders';
-import { fetchPackDetails, type PackBag, type PackDetails, type PackItem } from '@/lib/warehouse';
+import { fetchPackDetails, openLabels, type PackBag, type PackDetails, type PackItem } from '@/lib/warehouse';
 
 export default function PackOrderPage() {
   return (
-    <PageGuard permId={['picking_do', 'bags_check', 'pickups_do', 'labels_print']}>
+    <PageGuard permId={['picking_do', 'pickups_do', 'labels_print']}>
       <Suspense fallback={<Spinner />}>
         <PackScreen />
       </Suspense>
@@ -35,6 +35,7 @@ function PackScreen() {
   const [data, setData] = useState<PackDetails | null | undefined>(undefined);
   const [editing, setEditing] = useState<PackBag | 'new' | null>(null);
   const [delivering, setDelivering] = useState<PackBag | null>(null);
+  const [showCancelled, setShowCancelled] = useState(false);
 
   const reload = useCallback(async () => setData(await fetchPackDetails(id)), [id]);
   useEffect(() => {
@@ -51,6 +52,9 @@ function PackScreen() {
   const remaining = items.reduce((s, i) => s + Math.max(i.qty - i.packed, 0), 0);
   const canPack = hasPermission('picking_do') && !['cancelled', 'delivered'].includes(order.status);
   const activeBags = bags.filter((b) => b.status !== 'cancelled');
+  const cancelledCount = bags.length - activeBags.length;
+  // שקית שפורקה מוסתרת – אלא אם סרקו אותה
+  const shownBags = showCancelled ? bags : bags.filter((b) => b.status !== 'cancelled' || b.code === highlight);
 
   const setStatus = async (bag: PackBag, status: string, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return;
@@ -67,10 +71,10 @@ function PackScreen() {
           <ArrowRight className="h-4 w-4" /> לרשימה
         </Button>
         <div className="flex-1" />
-        {activeBags.length > 0 && (
+        {activeBags.some((b) => b.status !== 'delivered') && (
           <Protect permId="labels_print">
-            <Button variant="secondary" onClick={() => router.push(`/bags/labels?ids=${activeBags.filter((b) => b.status !== 'delivered').map((b) => b.id).join(',')}`)}>
-              <Tag className="h-4 w-4" /> מדבקות
+            <Button variant="secondary" onClick={() => openLabels(router, activeBags.filter((b) => b.status !== 'delivered').map((b) => b.id))}>
+              <Tag className="h-4 w-4" /> מדבקות לכל השקיות
             </Button>
           </Protect>
         )}
@@ -83,14 +87,14 @@ function PackScreen() {
       <div className="rounded-2xl bg-white p-4 shadow-sm print:shadow-none">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold">{order.student_name}</h1>
-          <OrderStatusBadge status={order.status as OrderStatus} />
+          {order.id_number && <span className="text-lg text-slate-600">ת״ז {order.id_number}</span>}
+          <span className="print:hidden">
+            <OrderStatusBadge status={order.status as OrderStatus} />
+          </span>
         </div>
         <div className="mt-1 text-slate-600">
           הזמנה {order.number} · {order.inst_name} / כיתה {order.class_name} · {DELIVERY_LABELS[order.delivery_method]}
           {order.delivery_method === 'institution_day' && order.sale_day_date && ` (${formatDate(order.sale_day_date)})`}
-        </div>
-        <div className={`mt-2 inline-block rounded-lg px-3 py-1 text-sm font-medium ${order.balance > 0 ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
-          {order.balance > 0 ? `לתשלום: ${money(order.balance)}` : 'שולם ✓'}
         </div>
         {order.notes && <p className="mt-2 text-sm text-slate-500">הערות: {order.notes}</p>}
       </div>
@@ -99,7 +103,11 @@ function PackScreen() {
       <div className="rounded-2xl bg-white p-4 shadow-sm print:shadow-none">
         <div className="mb-2 flex items-center gap-2">
           <h2 className="flex-1 text-lg font-bold">
-            ספרים · {remaining > 0 ? <span className="text-amber-700">נותרו לאריזה {remaining}</span> : <span className="text-emerald-700">הכול ארוז</span>}
+            ספרים
+            <span className="print:hidden">
+              {' · '}
+              {remaining > 0 ? <span className="text-amber-700">נותרו לאריזה {remaining}</span> : <span className="text-emerald-700">הכול ארוז</span>}
+            </span>
           </h2>
           {canPack && remaining > 0 && (
             <Button onClick={() => setEditing('new')} className="py-2.5 print:hidden">
@@ -111,9 +119,11 @@ function PackScreen() {
           <thead className="text-slate-500">
             <tr>
               <th className="py-1 text-right">ספר</th>
-              <th className="py-1 text-right">הוזמן</th>
-              <th className="py-1 text-right">ארוז</th>
-              <th className="py-1 text-right">נמסר</th>
+              <th className="py-1 text-right">כמות</th>
+              <th className="py-1 text-right">מחיר</th>
+              <th className="py-1 text-right">סה״כ</th>
+              <th className="py-1 text-right print:hidden">ארוז</th>
+              <th className="py-1 text-right print:hidden">נמסר</th>
               <th className="py-1 text-right print:hidden">פנוי במלאי</th>
             </tr>
           </thead>
@@ -128,8 +138,10 @@ function PackScreen() {
                     <div className="text-xs text-slate-400">{i.book_code}</div>
                   </td>
                   <td className="py-2">{i.qty}</td>
-                  <td className={`py-2 ${i.packed >= i.qty ? 'text-emerald-700' : ''}`}>{i.packed}</td>
-                  <td className="py-2">{i.delivered}</td>
+                  <td className="py-2">{money(i.unit_price)}</td>
+                  <td className="py-2">{money(i.unit_price * i.qty)}</td>
+                  <td className={`py-2 print:hidden ${i.packed >= i.qty ? 'text-emerald-700' : ''}`}>{i.packed}</td>
+                  <td className="py-2 print:hidden">{i.delivered}</td>
                   <td className={`py-2 print:hidden ${left > 0 && avail < left ? 'font-medium text-red-600' : 'text-slate-500'}`}>
                     {left > 0 ? (avail >= left ? `✓ ${avail}` : `${avail} (חסרים ${left - avail})`) : '—'}
                   </td>
@@ -138,11 +150,25 @@ function PackScreen() {
             })}
           </tbody>
         </table>
+        {/* סיכום מחיר ותשלום */}
+        <div className="mt-3 flex flex-col items-end gap-0.5 border-t border-slate-200 pt-3 text-sm">
+          {order.discount > 0 && (
+            <>
+              <div>סה״כ ספרים: {money(order.subtotal)}</div>
+              <div>הנחה: −{money(order.discount)}</div>
+            </>
+          )}
+          <div className="text-base font-bold">סה״כ לתשלום: {money(order.total)}</div>
+          {order.paid_amount > 0 && <div>שולם: {money(order.paid_amount)}</div>}
+          <div className={`mt-1 rounded-lg px-3 py-1 text-base font-bold ${order.balance > 0 ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
+            {order.balance > 0 ? `נותר לתשלום: ${money(order.balance)}` : 'שולם במלואו ✓'}
+          </div>
+        </div>
       </div>
 
       {/* שקיות */}
       <div className="space-y-3">
-        {bags.map((b) => {
+        {shownBags.map((b) => {
           const its = b.items.map((x) => ({ ...x, item: items.find((i) => i.id === x.order_item_id) }));
           const isHighlight = highlight === b.code;
           return (
@@ -165,42 +191,35 @@ function PackScreen() {
               </ul>
               {/* שמות העובדים – רק במסך, לא בהדפסה ללקוח */}
               <div className="mt-2 text-xs text-slate-500 print:hidden">
-                {b.picked_by_name && `לוקטה ע״י ${b.picked_by_name}`}
-                {b.checked_by_name && ` · נבדקה ע״י ${b.checked_by_name}`}
+                {b.picked_by_name && `נארזה ע״י ${b.picked_by_name}`}
                 {b.status === 'delivered' && ` · נמסרה ל${b.received_by} ${b.delivered_at ? new Date(b.delivered_at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' }) : ''} (${b.delivered_by_name ?? ''})`}
               </div>
               {!['delivered', 'cancelled'].includes(b.status) && (
                 <div className="mt-3 flex flex-wrap gap-2 print:hidden">
-                  {['picked', 'ready'].includes(b.status) && (
-                    <Protect permId="bags_check">
-                      <Button variant="secondary" onClick={() => setStatus(b, 'checked')}>
-                        <ClipboardCheck className="h-4 w-4" /> נבדקה
+                  {b.status === 'picking' ? (
+                    canPack && (
+                      <Button onClick={() => setEditing(b)}>
+                        <Pencil className="h-4 w-4" /> סיום אריזה
                       </Button>
-                    </Protect>
-                  )}
-                  {['picked', 'checked'].includes(b.status) && (
-                    <Protect permId="bags_check">
-                      <Button onClick={() => setStatus(b, 'ready')}>
-                        <CheckCircle2 className="h-4 w-4" /> מוכנה למסירה
-                      </Button>
-                    </Protect>
-                  )}
-                  {b.status !== 'picking' && (
-                    <Protect permId="pickups_do">
-                      <Button variant="success" onClick={() => setDelivering(b)}>
-                        <HandHeart className="h-4 w-4" /> מסירה
-                      </Button>
-                    </Protect>
-                  )}
-                  {canPack && (
-                    <Button variant={b.status === 'picking' ? 'primary' : 'secondary'} onClick={() => setEditing(b)}>
-                      <Pencil className="h-4 w-4" /> {b.status === 'picking' ? 'סיום אריזה' : 'עריכת התכולה'}
-                    </Button>
-                  )}
-                  {canPack && b.status !== 'picking' && (
-                    <Button variant="ghost" onClick={() => setStatus(b, 'picking')}>
-                      <Undo2 className="h-4 w-4" /> חזרה לליקוט
-                    </Button>
+                    )
+                  ) : (
+                    <>
+                      <Protect permId="pickups_do">
+                        <Button variant="success" onClick={() => setDelivering(b)}>
+                          <HandHeart className="h-4 w-4" /> מסירה
+                        </Button>
+                      </Protect>
+                      <Protect permId="labels_print">
+                        <Button variant="secondary" onClick={() => openLabels(router, [b.id])}>
+                          <Tag className="h-4 w-4" /> הדפסת מדבקה
+                        </Button>
+                      </Protect>
+                      {canPack && (
+                        <Button variant="secondary" onClick={() => setEditing(b)}>
+                          <Pencil className="h-4 w-4" /> עריכת התכולה
+                        </Button>
+                      )}
+                    </>
                   )}
                   {canPack && (
                     <Button variant="danger" onClick={() => setStatus(b, 'cancelled', `לפרק את שקית ${b.bag_no}? הספרים יחזרו למלאי הפנוי.`)}>
@@ -213,6 +232,11 @@ function PackScreen() {
           );
         })}
         {bags.length === 0 && <EmptyState>עדיין אין שקיות להזמנה הזו</EmptyState>}
+        {cancelledCount > 0 && (
+          <button type="button" className="text-sm text-slate-500 underline print:hidden" onClick={() => setShowCancelled((v) => !v)}>
+            {showCancelled ? 'הסתרת השקיות שפורקו' : `${cancelledCount === 1 ? 'שקית אחת פורקה' : `${cancelledCount} שקיות פורקו`} – הצגה`}
+          </button>
+        )}
       </div>
 
       {editing && (
