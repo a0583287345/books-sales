@@ -8,7 +8,8 @@
 ממשק בעברית (RTL), משתמשים מרובים עם הרשאות לפי תפקיד ויומן פעולות.
 - **בקשות המשתמש: `docs/REQUESTS.md`.** כשהמשתמש כותב "תבצע את הבקשות" – לקרוא, לבצע את "לביצוע" בלבד
   (לא "רעיונות"), לשאול תחת "שאלות שלי אליך" כשמשהו לא ברור, ולהעביר ל"בוצע" עם תאריך ותיאור קצר.
-- האפיון המלא: `docs/SPEC.md` (לא לשנות). החלטות, סטטוס ושלבים: `docs/ROADMAP.md` – לעדכן בסוף כל שלב.
+- האפיון המלא: `docs/SPEC.md` (לא לשנות). החלטות, סטטוס ומה פתוח: `docs/ROADMAP.md` – לעדכן בסוף כל שלב, **לשמור קצר**
+  (נטען בכל שיחה); פירוט מה נבנה ואיך נבדק – ב-`docs/HISTORY.md` (לא נטען אוטומטית, לקרוא רק כשצריך).
 - המוסכמות והכלים זהים לפרויקט `../ateret-zvi-donors` – כשמקימים רכיב משותף (AuthContext, Protect, Toaster,
   DateInput, PhoneLink, logger, permissions) לבנות אותו באותה צורה.
 
@@ -33,7 +34,9 @@
 - מסכי שלב א׳: `src/app/(app)/{years,institutions,classes,books,suppliers,customers}/page.tsx` – כל מסך עטוף ב-`<PageGuard>`
 
 ## נתונים (שלב א׳)
-- קבוע: `institutions`, `books`, `suppliers`, `book_suppliers` (מחיר קנייה – רק כאן), `customers` + `customer_private`
+- קבוע: `institutions`, `books` (+ `spoken_name` להקראה בטלפון), `suppliers`, `book_suppliers` (מחיר קנייה – רק כאן),
+  `customers` (+ `source` – ערוץ ההגעה, נקבע בטריגר) + `customer_private` (ת"ז – בכרטיס כשדה רגיל, מוגן ב-`customers_view_private`)
+- `student_enrollments` – תלמיד ← מוסד (וכיתה) לשנה: "רשום בשנה" בכרטיס הלקוח, עמודות ת"ז/מוסד/כיתה בייבוא הלקוחות
 - לפי שנה: `academic_years` → `institution_years` (המכירה במוסד) → `classes` → `class_books`
 - העתקות = פונקציות במסד (`copy_year`, `copy_institution`, `copy_institution_to_year`, `copy_class`, `copy_class_books`),
   פעולה אחת שלמה, שורת סיכום אחת ביומן (`app.skip_row_audit`)
@@ -58,9 +61,12 @@
   (damaged/wrong = פגומים/שגויים מהקליטה, מתחלקים אוטומטית בין הקליטות; surplus = מהמלאי הפנוי → תנועת `supplier_return`).
   רק דרך `create_supplier_return` / `cancel_supplier_return` / `set_supplier_return_credit`; מה אפשר להחזיר – `supplier_return_candidates`.
   **זיכוי מהספק – סימון ידני בלבד**, ורק "זוכה" יורד ב-`supplier_balances`. `return_to_supplier` הישנה – בלי הרשאת הרצה
-- חסר למוסד = `missingOf` (נדרש − נמסר − מוקצה); `fetchDemand` מצרף `delivered` מ-`delivered_by_institution`
-- מלאי = סכום `stock_movements`; הקצאה = `stock_allocations` (דרך `set_allocation`); מסירה בשלב ד׳ תוסיף תנועת `delivered`
-  ותקטין את ההקצאה
+- **אין הקצאה למוסדות** (בוטלה 2026-12-19): מלאי = סכום `stock_movements`; פנוי = מלאי − ארוז בשקיות שלא נמסרו
+  (`book_available`, `book_packed_open`); אריזה (`save_bag`) עד הפנוי, מי שאורז קודם מקבל; מסירה = תנועת `delivered`
+- חסר למוסד = `missingOf` (נדרש − נמסר − ארוז); `fetchDemand` מצרף `delivered` מ-`delivered_by_institution`.
+  `po_item_allocations` (חלוקה בהזמנת רכש) – רק לתכנון
+- מסך המלאי (`inventory/page.tsx`) – למשתמשים לא טכניים: מצב במשפט לכל ספר (`summarize` → order/draft/waiting/pack/done/idle),
+  כרטיסים שמסננים, פירוט בחלון; כל המספרים באקסל
 
 ## מחסן (שלב ד׳)
 - `src/lib/warehouse.ts` – סטטוסי שקית/משלוח, `fetchPackDetails`, `bagUrl` (QR = `/b/<קוד>`)
