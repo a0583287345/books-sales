@@ -4,6 +4,7 @@ import "./globals.css";
 
 import { AuthProvider } from "@/components/AuthContext";
 import { Toaster } from "@/components/Toaster";
+import { APP_FULL_NAME, APP_NAME } from "@/lib/brand";
 
 // פונט עברי נוח לקריאה
 const heebo = Heebo({
@@ -18,7 +19,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "מכירת ספרי לימוד",
+  title: APP_FULL_NAME,
+  applicationName: APP_NAME,
+  appleWebApp: { title: APP_NAME },
   description: "מערכת לניהול מכירת ספרי לימוד למוסדות – הזמנות, רכש, מלאי, שקיות, משלוחים וכספים",
   robots: { index: false, follow: false },
 };

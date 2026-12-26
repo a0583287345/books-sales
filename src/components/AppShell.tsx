@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, CalendarRange, ChevronDown, ChevronUp, Loader2, Lock, LogOut, Menu, UserX, X } from 'lucide-react';
+import { CalendarRange, ChevronDown, ChevronUp, Loader2, Lock, LogOut, Menu, UserX, X } from 'lucide-react';
+import { BrandIcon } from '@/components/BrandIcon';
+import { APP_NAME, APP_TAGLINE } from '@/lib/brand';
 import { useAuth } from '@/components/AuthContext';
 import { useYear, YEAR_STATUS_LABELS } from '@/components/YearContext';
 import { toast } from '@/components/Toaster';
@@ -208,7 +210,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button onClick={() => setOpen(true)} className="p-2 lg:hidden" aria-label="פתיחת התפריט">
             <Menu className="w-6 h-6" />
           </button>
-          <span className="font-bold lg:hidden">מכירת ספרי לימוד</span>
+          <span className="font-bold lg:hidden">{APP_NAME}</span>
           <div className="flex-1" />
           <YearSelect />
         </header>
@@ -252,8 +254,11 @@ function YearSelect() {
 function Brand() {
   return (
     <div className="flex items-center gap-2 px-4 py-4 font-bold text-slate-800">
-      <BookOpen className="w-6 h-6 text-blue-600" />
-      מכירת ספרי לימוד
+      <BrandIcon className="h-9 w-9" />
+      <span className="leading-tight">
+        <span className="block text-lg">{APP_NAME}</span>
+        <span className="block text-xs font-normal text-slate-500">{APP_TAGLINE}</span>
+      </span>
     </div>
   );
 }

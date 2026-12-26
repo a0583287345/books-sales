@@ -70,6 +70,9 @@ async function fetchOrder(id: string) {
     institution_years: { sale_day_date: string | null; institutions: { name: string } | null } | null;
     academic_years: { name: string; status: string } | null;
   };
+  // הספרים לפי סדר רשימת הכיתה; ספר שכבר לא ברשימה – בסוף
+  const { data: classOrder } = await supabase.from('class_books').select('book_id, sort_order').eq('class_id', raw.class_id);
+  const position = new Map((classOrder ?? []).map((x) => [x.book_id, x.sort_order]));
   let copiedFromNumber: number | null = null;
   if (raw.copied_from) {
     const { data } = await supabase.from('orders').select('number').eq('id', raw.copied_from).maybeSingle();
@@ -88,6 +91,8 @@ async function fetchOrder(id: string) {
     const b = i.books as unknown as { name: string; code: string } | null;
     return { ...(i as unknown as OrderItem), bookName: b?.name ?? '', bookCode: b?.code ?? '' };
   });
+  const rank = (i: { book_id: string }) => position.get(i.book_id) ?? Number.MAX_SAFE_INTEGER;
+  itemRows.sort((a, b) => rank(a) - rank(b));
   return { order: raw as OrderRow, extra, items: itemRows, events: (events ?? []) as Event[] };
 }
 
@@ -335,7 +340,7 @@ function OrderScreen() {
                     <td className="py-2">
                       <div className="font-medium">{i.bookName}</div>
                       <div className="text-xs text-slate-400">
-                        {i.bookCode} · {i.is_required ? 'חובה' : 'רשות'}
+                        {i.bookCode}
                       </div>
                     </td>
                     <td className="py-2">
@@ -686,7 +691,7 @@ function AddBookModal({
               <div className="flex-1">
                 <div className="font-medium">{cb.bookName}</div>
                 <div className="text-xs text-slate-400">
-                  {cb.is_required ? 'חובה' : 'רשות'} · {money(cb.sale_price)}
+                  {money(cb.sale_price)}
                   {isPast(cb.order_deadline) && <span className="text-red-600"> · עבר המועד להזמנה</span>}
                 </div>
               </div>

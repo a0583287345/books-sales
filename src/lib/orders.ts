@@ -139,7 +139,6 @@ export type OrderItem = {
   class_book_id: string | null;
   qty: number;
   unit_price: number;
-  is_required: boolean;
   order_deadline: string | null;
   cancel_deadline: string | null;
   status: 'active' | 'cancelled';
@@ -150,7 +149,7 @@ export type OrderItem = {
 };
 
 export const ORDER_ITEM_COLUMNS =
-  'id, order_id, book_id, class_book_id, qty, unit_price, is_required, order_deadline, cancel_deadline, status, cancelled_at, cancelled_by_name, cancel_reason, cancelled_late';
+  'id, order_id, book_id, class_book_id, qty, unit_price, order_deadline, cancel_deadline, status, cancelled_at, cancelled_by_name, cancel_reason, cancelled_late';
 
 /** ספר ברשימת הכיתה, עם שם וקוד – לבחירה בהזמנה */
 export type ClassBookOption = {
@@ -158,7 +157,6 @@ export type ClassBookOption = {
   book_id: string;
   qty_per_student: number;
   sale_price: number;
-  is_required: boolean;
   order_deadline: string | null;
   cancel_deadline: string | null;
   sort_order: number;
@@ -169,9 +167,10 @@ export type ClassBookOption = {
 export async function fetchClassBookOptions(classId: string): Promise<ClassBookOption[]> {
   const { data } = await supabase
     .from('class_books')
-    .select('id, book_id, qty_per_student, sale_price, is_required, order_deadline, cancel_deadline, sort_order, books(name, code)')
+    .select('id, book_id, qty_per_student, sale_price, order_deadline, cancel_deadline, sort_order, books(name, code)')
     .eq('class_id', classId)
-    .order('sort_order');
+    .order('sort_order')
+    .order('created_at');
   return (data ?? []).map((r) => {
     const b = r.books as unknown as { name: string; code: string } | null;
     return { ...r, bookName: b?.name ?? '', bookCode: b?.code ?? '' };

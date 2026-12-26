@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { BrandIcon } from '@/components/BrandIcon';
+import { APP_NAME, APP_TAGLINE } from '@/lib/brand';
 import { supabase } from '@/lib/supabase';
 import { logActivity } from '@/lib/logger';
 
@@ -37,9 +39,9 @@ export default function LoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-2">
-          <BookOpen className="h-10 w-10 text-blue-600" />
-          <h1 className="text-2xl font-bold">מכירת ספרי לימוד</h1>
-          <p className="text-sm text-slate-500">התחברות למערכת</p>
+          <BrandIcon className="h-16 w-16" />
+          <h1 className="text-3xl font-bold">{APP_NAME}</h1>
+          <p className="text-sm text-slate-500">{APP_TAGLINE}</p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4 rounded-2xl bg-white p-6 shadow">

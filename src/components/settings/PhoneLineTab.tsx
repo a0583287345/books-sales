@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { PhoneCall, RotateCcw, Save, Settings2 } from 'lucide-react';
+import { ChevronDown, PhoneCall, RotateCcw, Save, Settings2, Volume2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthContext';
 import { Protect } from '@/components/Protect';
@@ -14,7 +14,19 @@ import { callServerApi } from '@/lib/apiClient';
 import { normalizeSearch } from '@/lib/format';
 import { FilterStatus, matches, MultiSelect, SearchBox, useStoredState } from '@/components/filters';
 import { NameRecordingPlayer } from '@/components/ivr/NameRecordingPlayer';
-import { IVR_TEXTS, IVR_TEXT_DEFAULTS, IVR_VAR_HELP, type IvrMode, type IvrTextKey } from '@/lib/ivr/texts';
+import {
+  IVR_MAIN_STAGES,
+  IVR_RATES,
+  IVR_SIDE_STAGES,
+  IVR_TEXT_DEFAULTS,
+  IVR_TEXTS,
+  IVR_VAR_HELP,
+  IVR_VOICES,
+  voiceKey,
+  type IvrMode,
+  type IvrStage,
+  type IvrTextKey,
+} from '@/lib/ivr/texts';
 
 // =====================================================================
 // קו טלפוני (ימות המשיח) – לשונית בהגדרות: יומן שיחות + הגדרות, מצבים ונוסחי ההקראה.
@@ -266,7 +278,12 @@ type SettingsRow = IvrMode & {
   transfer_synced_phone: string | null;
   transfer_synced_at: string | null;
   texts: Partial<Record<IvrTextKey, string>>;
+  tts_voice: string | null;
+  tts_rate: number;
+  tts_synced: string | null;
 };
+
+const TEXT_DEF = new Map(IVR_TEXTS.map((t) => [t.key, t]));
 
 function Choice<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
@@ -312,12 +329,6 @@ function SettingsTab() {
     };
   }, []);
 
-  const groups = useMemo(() => {
-    const m = new Map<string, typeof IVR_TEXTS>();
-    for (const t of IVR_TEXTS) m.set(t.group, [...(m.get(t.group) ?? []), t]);
-    return [...m.entries()];
-  }, []);
-
   if (!st || !saved) return <Spinner />;
   const set = (patch: Partial<SettingsRow>) => setSt({ ...st, ...patch });
   const setText = (k: IvrTextKey, v: string) => set({ texts: { ...st.texts, [k]: v } });
@@ -330,7 +341,20 @@ function SettingsTab() {
   const digits = (p: string | null) => (p ?? '').replace(/\D/g, '');
   const transferReady = !!digits(saved.transfer_phone) && digits(saved.transfer_phone) === digits(saved.transfer_synced_phone);
 
+  const voiceSynced = (saved.tts_synced ?? voiceKey(null, 0)) === voiceKey(saved.tts_voice, saved.tts_rate);
+
+  const syncVoice = async () => {
+    try {
+      const r = await callServerApi<{ synced: boolean; reason?: string }>('/api/ivr/settings', { action: 'sync_voice' });
+      if (r.synced) toast.success('הקול והמהירות עודכנו בימות המשיח – כדאי להתקשר לקו ולשמוע');
+      else toast.info('הקול נשמר כאן, אבל לא עודכן בימות המשיח – לא הוגדר מפתח API');
+    } catch (e) {
+      toast.error(`עדכון הקול בימות המשיח נכשל: ${(e as Error).message}`);
+    }
+  };
+
   const save = async () => {
+    if (st.tts_voice && !/^[A-Za-z0-9_-]{1,40}$/.test(st.tts_voice)) return toast.error('שם הקול – אותיות באנגלית, ספרות וקו תחתון בלבד');
     for (const p of [st.office_phone, st.transfer_phone]) {
       if (p && !/^0\d{8,9}$/.test(digits(p))) return toast.error(`מספר הטלפון "${p}" לא תקין`);
     }
@@ -355,6 +379,8 @@ function SettingsTab() {
         name_by_voice: st.name_by_voice,
         max_tries: st.max_tries,
         texts,
+        tts_voice: st.tts_voice || null,
+        tts_rate: st.tts_rate,
       })
       .eq('id', 1);
     if (error) {
@@ -373,6 +399,7 @@ function SettingsTab() {
     } else {
       toast.success('ההגדרות נשמרו – ייכנסו לתוקף מהשיחה הבאה');
     }
+    if (voiceKey(st.tts_voice || null, st.tts_rate) !== (saved.tts_synced ?? voiceKey(null, 0))) await syncVoice();
     setSaving(false);
     await load();
   };
@@ -451,6 +478,54 @@ function SettingsTab() {
         </div>
       </section>
 
+      {/* קול ומהירות */}
+      <section className="space-y-4 rounded-xl bg-white p-5 shadow-sm">
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <Volume2 className="h-5 w-5" /> קול ומהירות ההקראה
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="הקול שמקריא">
+            <select
+              className={inputClass}
+              value={IVR_VOICES.some(([v]) => v === (st.tts_voice ?? '')) ? st.tts_voice ?? '' : 'other'}
+              onChange={(e) => set({ tts_voice: e.target.value === 'other' ? 'Voice' : e.target.value || null })}
+            >
+              {IVR_VOICES.map(([v, label]) => (
+                <option key={v} value={v}>{label}</option>
+              ))}
+              <option value="other">קול אחר – לפי שם</option>
+            </select>
+          </Field>
+          <Field label="מהירות">
+            <select className={inputClass} value={st.tts_rate} onChange={(e) => set({ tts_rate: Number(e.target.value) })}>
+              {IVR_RATES.map(([v, label]) => (
+                <option key={v} value={v}>{label}</option>
+              ))}
+            </select>
+          </Field>
+          {!IVR_VOICES.some(([v]) => v === (st.tts_voice ?? '')) && (
+            <Field label="שם הקול" hint="כמו שהוא כתוב בימות המשיח, באנגלית">
+              <input className={inputClass} dir="ltr" value={st.tts_voice ?? ''} onChange={(e) => set({ tts_voice: e.target.value.trim() || 'Voice' })} />
+            </Field>
+          )}
+        </div>
+        <p className="text-sm text-slate-500">אחרי השמירה מתקשרים לקו כדי לשמוע איך זה נשמע.</p>
+        {!voiceSynced && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <span className="flex-1">הבחירה נשמרה כאן, אבל עוד לא עודכנה בימות המשיח.</span>
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                await syncVoice();
+                await load();
+              }}
+            >
+              לנסות שוב
+            </Button>
+          </div>
+        )}
+      </section>
+
       {/* מה קורה בכל מצב */}
       <section className="space-y-5 rounded-xl bg-white p-5 shadow-sm">
         <h2 className="flex items-center gap-2 text-lg font-bold">
@@ -520,10 +595,10 @@ function SettingsTab() {
 
       {/* נוסחים */}
       <section className="space-y-4 rounded-xl bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold">נוסחי ההקראה</h2>
-        <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
-          <div className="mb-1 font-medium">שדות שאפשר לשלב בנוסח (בתוך סוגריים מסולסלים):</div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
+        <h2 className="text-lg font-bold">מה המתקשר שומע – לפי סדר השיחה</h2>
+        <details className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+          <summary className="cursor-pointer font-medium">שדות שאפשר לשלב בנוסח, כמו {'{תלמיד}'}</summary>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
             {Object.entries(IVR_VAR_HELP).map(([k, v]) => (
               <span key={k}>
                 <code className="rounded bg-white px-1 text-blue-700">{`{${k}}`}</code> {v}
@@ -533,33 +608,34 @@ function SettingsTab() {
           <div className="mt-2 text-xs text-slate-500">
             נקודות, מקפים וגרשיים מוסרים אוטומטית מההקראה. ניקוד נשאר ועוזר להגייה. שדה ריק = הנוסח המקורי.
           </div>
+        </details>
+        <div className="space-y-4">
+          {IVR_MAIN_STAGES.map((stage, i) => (
+            <div key={stage.id} className="flex gap-3">
+              <div className="flex flex-col items-center">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 font-bold text-white">{i + 1}</span>
+                {i < IVR_MAIN_STAGES.length - 1 && <span className="mt-1 w-0.5 flex-1 bg-blue-100" />}
+              </div>
+              <div className="min-w-0 flex-1 pb-2">
+                <h3 className="pt-1 font-bold">{stage.title}</h3>
+                <StageTexts stage={stage} st={st} onText={setText} onReset={resetText} />
+              </div>
+            </div>
+          ))}
         </div>
-        {groups.map(([group, items]) => (
-          <div key={group} className="space-y-3">
-            <h3 className="border-b border-slate-100 pb-1 font-semibold text-slate-700">{group}</h3>
-            {items.map((t) => {
-              const custom = st.texts[t.key] !== undefined && st.texts[t.key] !== t.def;
-              return (
-                <div key={t.key}>
-                  <div className="mb-1 flex items-center gap-2">
-                    <span className="text-sm font-medium">{t.label}</span>
-                    {custom && (
-                      <button type="button" onClick={() => resetText(t.key)} className="flex items-center gap-1 text-xs text-blue-700 hover:underline">
-                        <RotateCcw className="h-3 w-3" /> החזרה לנוסח המקורי
-                      </button>
-                    )}
-                  </div>
-                  <textarea
-                    className={`${inputClass} ${custom ? 'border-blue-400 bg-blue-50/40' : ''}`}
-                    rows={t.def.length > 70 ? 2 : 1}
-                    value={st.texts[t.key] ?? t.def}
-                    onChange={(e) => setText(t.key, e.target.value)}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        ))}
+        <h2 className="border-t border-slate-200 pt-5 text-lg font-bold">מה שומעים במקרים אחרים</h2>
+        <div className="space-y-2">
+          {IVR_SIDE_STAGES.map((stage) => (
+            <details key={stage.id} className="group rounded-xl border border-slate-200 px-4 py-3">
+              <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold">
+                <span className="flex-1">{stage.title}</span>
+                <span className="text-xs font-normal text-slate-500">{stage.texts.length} משפטים</span>
+                <ChevronDown className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180" />
+              </summary>
+              <StageTexts stage={stage} st={st} onText={setText} onReset={resetText} />
+            </details>
+          ))}
+        </div>
       </section>
 
       {/* שמירה קבועה בתחתית */}
@@ -576,6 +652,60 @@ function SettingsTab() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** המשפטים של שלב אחד: מתי שומעים, הנוסח, ומה קורה אחרי כל הקשה */
+function StageTexts({
+  stage,
+  st,
+  onText,
+  onReset,
+}: {
+  stage: IvrStage;
+  st: SettingsRow;
+  onText: (k: IvrTextKey, v: string) => void;
+  onReset: (k: IvrTextKey) => void;
+}) {
+  return (
+    <div className="mt-1 space-y-4">
+      {stage.note && <p className="text-sm text-slate-500">{stage.note}</p>}
+      {stage.texts.map(({ key, when, next, active }) => {
+        const t = TEXT_DEF.get(key)!;
+        const custom = st.texts[key] !== undefined && st.texts[key] !== t.def;
+        const off = active ? !active(st) : false;
+        return (
+          <div key={key} className={off ? 'opacity-60' : ''}>
+            <div className="mb-1 flex flex-wrap items-center gap-x-2">
+              <span className="font-medium">{t.label}</span>
+              {off && <span className="rounded bg-slate-100 px-1.5 text-xs text-slate-600">לא מושמע לפי ההגדרות למעלה</span>}
+              {custom && (
+                <button type="button" onClick={() => onReset(key)} className="flex items-center gap-1 text-xs text-blue-700 hover:underline">
+                  <RotateCcw className="h-3 w-3" /> החזרה לנוסח המקורי
+                </button>
+              )}
+            </div>
+            <p className="mb-1 text-sm text-slate-500">מתי: {when}</p>
+            <textarea
+              aria-label={t.label}
+              className={`${inputClass} ${custom ? 'border-blue-400 bg-blue-50/40' : ''}`}
+              rows={t.def.length > 70 ? 2 : 1}
+              value={st.texts[key] ?? t.def}
+              onChange={(e) => onText(key, e.target.value)}
+            />
+            {next && (
+              <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+                {next.map(([k, result]) => (
+                  <li key={k}>
+                    <b className="rounded bg-slate-100 px-1.5">{k}</b> ← {result}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

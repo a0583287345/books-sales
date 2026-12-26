@@ -78,22 +78,26 @@ async function fetchRequests(yearId: string, showDone: boolean): Promise<Row[]> 
   const [{ data: books }, { data: cbs }, { data: items }] = await Promise.all([
     bookIds.length ? supabase.from('books').select('id, name').in('id', bookIds) : Promise.resolve({ data: [] }),
     classIds.length && bookIds.length
-      ? supabase.from('class_books').select('class_id, book_id, sale_price, qty_per_student').in('class_id', classIds).in('book_id', bookIds)
+      ? supabase.from('class_books').select('class_id, book_id, sale_price, qty_per_student, sort_order').in('class_id', classIds).in('book_id', bookIds)
       : Promise.resolve({ data: [] }),
     orderIds.length
       ? supabase.from('order_items').select('order_id, book_id, unit_price, qty').in('order_id', orderIds).eq('status', 'active')
       : Promise.resolve({ data: [] }),
   ]);
   const name = new Map((books ?? []).map((b: { id: string; name: string }) => [b.id, b.name]));
-  type Cb = { class_id: string; book_id: string; sale_price: number; qty_per_student: number };
+  type Cb = { class_id: string; book_id: string; sale_price: number; qty_per_student: number; sort_order: number };
   type It = { order_id: string; book_id: string; unit_price: number; qty: number };
 
   return reqs.map((r) => {
-    const addLines = r.add_books.map((b) => {
+    // לפי סדר רשימת הכיתה
+    const rank = (b: string) =>
+      (cbs as Cb[] | null)?.find((x) => x.class_id === r.orders?.class_id && x.book_id === b)?.sort_order ?? Number.MAX_SAFE_INTEGER;
+    const inOrder = (ids: string[]) => [...ids].sort((a, b) => rank(a) - rank(b));
+    const addLines = inOrder(r.add_books).map((b) => {
       const cb = (cbs as Cb[] | null)?.find((x) => x.class_id === r.orders?.class_id && x.book_id === b);
       return { name: name.get(b) ?? '?', amount: cb ? Number(cb.sale_price) * Math.max(cb.qty_per_student, 1) : 0 };
     });
-    const removeLines = r.remove_books.map((b) => {
+    const removeLines = inOrder(r.remove_books).map((b) => {
       const it = (items as It[] | null)?.find((x) => x.order_id === r.order_id && x.book_id === b);
       return { name: name.get(b) ?? '?', amount: it ? Number(it.unit_price) * it.qty : 0 };
     });

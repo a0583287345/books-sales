@@ -189,12 +189,8 @@ function NewOrderScreen() {
       setClassBooks(list);
       const initial = new Map<string, number>();
       for (const cb of list) {
-        if (copy) {
-          const q = copy.qtyByBook.get(cb.book_id);
-          if (q) initial.set(cb.book_id, q);
-        } else if (cb.is_required) {
-          initial.set(cb.book_id, cb.qty_per_student);
-        }
+        const q = copy?.qtyByBook.get(cb.book_id);
+        if (q) initial.set(cb.book_id, q);
       }
       setQty(initial);
     });
@@ -378,9 +374,6 @@ function NewOrderScreen() {
                 <Button variant="ghost" onClick={() => setQty(new Map(classBooks.map((cb) => [cb.book_id, cb.qty_per_student])))}>
                   לסמן הכול
                 </Button>
-                <Button variant="ghost" onClick={() => setQty(new Map(classBooks.filter((cb) => cb.is_required).map((cb) => [cb.book_id, cb.qty_per_student])))}>
-                  רק חובה
-                </Button>
                 <Button variant="ghost" onClick={() => setQty(new Map())}>לנקות</Button>
               </div>
               <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
@@ -402,9 +395,6 @@ function NewOrderScreen() {
                       </button>
                       <button type="button" onClick={() => toggle(cb)} className="min-w-40 flex-1 text-right">
                         <span className="font-medium">{cb.bookName}</span>
-                        <span className={`mr-2 rounded px-1.5 text-xs ${cb.is_required ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>
-                          {cb.is_required ? 'חובה' : 'רשות'}
-                        </span>
                         {late && <span className="mr-2 text-xs text-red-600">עבר המועד להזמנה ({formatDate(cb.order_deadline)})</span>}
                       </button>
                       {on && (

@@ -95,12 +95,13 @@ const LABELS_BATCH_KEY = 'labels-batch';
 
 /** מעבר למסך המדבקות. הרבה שקיות → הרשימה נשמרת בלשונית (קישור עם מאות מזהים ארוך מדי) */
 export function openLabels(router: { push: (url: string) => void }, ids: string[]) {
-  if (ids.length <= 30) return router.push(`/bags/labels?ids=${ids.join(',')}`);
+  // auto – במדפסת מדבקות ההדפסה נפתחת מיד
+  if (ids.length <= 30) return router.push(`/bags/labels?auto=1&ids=${ids.join(',')}`);
   try {
     sessionStorage.setItem(LABELS_BATCH_KEY, ids.join(','));
-    router.push('/bags/labels?batch=1');
+    router.push('/bags/labels?auto=1&batch=1');
   } catch {
-    router.push(`/bags/labels?ids=${ids.join(',')}`);
+    router.push(`/bags/labels?auto=1&ids=${ids.join(',')}`);
   }
 }
 

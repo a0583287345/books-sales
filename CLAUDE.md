@@ -29,6 +29,7 @@
 - `src/components/filters.tsx` – סינון/מיון לרשימות: `useStoredState` (נשמר במכשיר), `MultiSelect`, `SortSelect`,
   `SearchBox`, `FilterStatus` ("סינון פעיל"). כל רשימה חדשה – להשתמש בהם
 - `src/lib/entities.ts` – טיפוסים, רשימות עמודות ושליפות משותפות (ספקים, ספרים, מוסדות, כיתות)
+- `src/lib/brand.ts` – שם המערכת (מקור יחיד); האייקון: `app/icon.svg` + `BrandIcon`, וקובצי ה-PNG ב-`public/`
 - `src/lib/format.ts` (₪, תאריכים, חיפוש), `src/lib/excel.ts` (`exportToExcel`), `src/lib/dbErrors.ts` (`dbErrorMessage`)
 - **אסור לייצא מ-`page.tsx` משהו חוץ מהקומפוננטה** – דברים משותפים ב-`src/lib` / `src/components`
 - מסכי שלב א׳: `src/app/(app)/{years,institutions,classes,books,suppliers,customers}/page.tsx` – כל מסך עטוף ב-`<PageGuard>`
@@ -41,6 +42,9 @@
 - העתקות = פונקציות במסד (`copy_year`, `copy_institution`, `copy_institution_to_year`, `copy_class`, `copy_class_books`),
   פעולה אחת שלמה, שורת סיכום אחת ביומן (`app.skip_row_audit`)
 - כל טבלה חדשה: טריגר `audit_row('<שם בעברית>')` + `set_updated_at` + RLS
+
+- **סדר הספרים** = `class_books.sort_order` (`rpc('reorder_class_books')`); בפונקציות במסד: `order by book_sort(class_id, book_id)`.
+  כל רשימת ספרים של הזמנה/כיתה – לפי הסדר הזה. `is_required` לא בשימוש (הכול רשות)
 
 ## הזמנות (שלב ב׳)
 - `src/lib/orders.ts` – סטטוסים, תוויות, טיפוסים, `fetchClassBookOptions`, `isPast` (תאריך ישראל)
@@ -74,6 +78,8 @@
   `picked`/`checked`/`picking` – רק נתונים ישנים. **אין משלוחים למוסדות** (בוטלו 2026-12-20; `institution_deliveries` נשארה במסד, בלי מסך)
 - מסכים: `bags/{page,order/[id]/page,labels/page}.tsx`, `b/[code]/page.tsx`, `scan/page.tsx` (qr-scanner, המצלמה נפתחת מיד), `shipments/page.tsx` (= "מסירה" ללקוח);
   `src/components/warehouse/{PickupTab,DeliverOrderModal}.tsx` (מסירה = חלון אחד: תשלום + שקיות; `openLabels` להדפסה מרובה)
+- **מדבקות:** `lib/labelPrinter.ts` (`useLabelPrinter` – הגדרה לכל מחשב: A4 / גליל, מ"מ), `components/warehouse/{BagLabel,LabelSheets,LabelPrinterSettings}`;
+  ההדפסה משכבה נפרדת ב-body (portal) כדי שלא ייצאו מדבקות ריקות; `?auto=1` = הדפסה מיידית בגליל
 - כל שינוי בשקיות/משלוחים – רק דרך פונקציות במסד (אין מדיניות כתיבה על הטבלאות); נתונים לעובדים דרך פונקציות
   definer (`packing_queue`, `order_pack_details`...) כדי שלא יצטרכו הרשאת הזמנות/לקוחות
 - **`apply_migration` שמעדכן פונקציות קיימות נדחה אוטומטית** – לבקש מהמשתמש להריץ את הקובץ ב-SQL Editor של Supabase
@@ -118,6 +124,8 @@
 - לשונית "קו טלפוני" בהגדרות (`components/settings/PhoneLineTab.tsx`): יומן שיחות + הגדרות (`ivr_settings`: מצבים, טלפונים, `texts` = נוסחים). כל משפט בשיחה דרך
   `say(ctx, key, vars)` ב-engine – נוסח חדש = מפתח חדש ב-`lib/ivr/texts.ts`. העברה לנציג = `go_to_folder=/8` (שלוחת routing),
   מעודכנת מ-`/api/ivr/settings` (`YEMOT_API_TOKEN`); פעילה רק כש-`transfer_synced_phone` = `transfer_phone`
+- סדר הנוסחים במסך = `IVR_MAIN_STAGES` / `IVR_SIDE_STAGES` ב-`texts.ts` (מתי שומעים + מה כל מקש עושה) – נוסח חדש להוסיף גם שם,
+  ולעדכן כשמשנים את ה-engine. קול/מהירות: `ivr_settings.tts_*` → `/api/ivr/settings` `sync_voice` משנה רק את שתי השורות ב-ext.ini של שלוחת ה-API
 - הזמנה קיימת (`existing_mode = edit`): עריכה ברשימה רציפה → `ivr_request_change` = בקשת שינוי (`online_change_requests.source = phone`)
   שמאושרת במסך `orders/requests` כמו בקשה מהקישור. רשימת התלמידים = `student_enrollments`, נערכת בכרטיס הלקוח ובייבוא הלקוחות
 - הקלטת שם (רישום עצמי): נשמרת בימות המשיח (`ivr_calls.name_recording`); השמעה דרך `/api/ivr/recording` (מוריד עם

@@ -31,7 +31,7 @@ export function PublicOrderForm({ form, code, personal }: { form: PublicForm | P
   const [classId, setClassId] = useState<string | null>(classes.length === 1 ? classes[0].id : null);
   const cls = classes.find((c) => c.id === classId) ?? null;
   const [d, setD] = useState<Details>(EMPTY);
-  const [selected, setSelected] = useState<Set<string>>(() => defaultSelection(classes.length === 1 ? classes[0] : null));
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [delivery, setDelivery] = useState<'pickup' | 'institution_day'>('pickup');
   const [notes, setNotes] = useState('');
   const [trap, setTrap] = useState('');
@@ -42,7 +42,7 @@ export function PublicOrderForm({ form, code, personal }: { form: PublicForm | P
 
   const chooseClass = (c: PublicClass) => {
     setClassId(c.id);
-    setSelected(defaultSelection(c));
+    setSelected(new Set());
   };
 
   const total = useMemo(
@@ -237,7 +237,7 @@ export function PublicOrderForm({ form, code, personal }: { form: PublicForm | P
 
           <Card className="mb-3">
             <h2 className="text-lg font-bold">ספרים{personal && classes.length > 1 ? ` · כיתה ${cls.name}` : ''}</h2>
-            <p className="mb-2 text-sm text-slate-500">ספרי החובה מסומנים. אם כבר יש לכם ספר – אפשר להוריד את הסימון.</p>
+            <p className="mb-2 text-sm text-slate-500">מסמנים את הספרים שרוצים להזמין.</p>
             <ul className="divide-y divide-slate-100">
               {cls.books.map((b) => {
                 const on = selected.has(b.book_id) && !b.closed;
@@ -248,8 +248,7 @@ export function PublicOrderForm({ form, code, personal }: { form: PublicForm | P
                       <span className="flex-1">
                         <span className="block font-medium">{b.name}</span>
                         <span className="text-xs text-slate-500">
-                          {b.closed ? 'לא ניתן להזמין עוד' : b.required ? 'חובה' : 'רשות'}
-                          {b.qty > 1 && ` · ${b.qty} יחידות`}
+                          {[b.closed && 'לא ניתן להזמין עוד', b.qty > 1 && `${b.qty} יחידות`].filter(Boolean).join(' · ')}
                         </span>
                       </span>
                       <span className="whitespace-nowrap text-slate-700">{money(b.price * b.qty)}</span>
@@ -302,10 +301,6 @@ export function PublicOrderForm({ form, code, personal }: { form: PublicForm | P
       )}
     </>
   );
-}
-
-function defaultSelection(c: PublicClass | null): Set<string> {
-  return new Set((c?.books ?? []).filter((b) => b.required && !b.closed).map((b) => b.book_id));
 }
 
 function DoneScreen({

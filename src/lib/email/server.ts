@@ -1,4 +1,5 @@
 import 'server-only';
+import { APP_FULL_NAME } from '@/lib/brand';
 import nodemailer from 'nodemailer';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import type { Database } from '@/types/database';
@@ -31,7 +32,7 @@ export async function getEmailConfig(): Promise<EmailConfig> {
     enabled: !!s?.enabled,
     gmailUser: s?.gmail_user?.trim() || null,
     password: secret?.gmail_app_password || null,
-    fromName: s?.from_name || 'מכירת ספרי לימוד',
+    fromName: s?.from_name || APP_FULL_NAME,
     replyTo: isValidEmail(s?.reply_to) ? s!.reply_to!.trim() : null,
     signature: s?.signature?.trim() || null,
     dailyLimit: s?.daily_limit ?? 450,

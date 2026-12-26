@@ -364,12 +364,11 @@ export function classBooksImporter(classId: string, books: Book[], suppliers: Su
       { header: 'כמות לתלמיד', example: 1 },
       { header: 'מחיר מכירה', example: 45 },
       { header: 'ספק' },
-      { header: 'חובה/רשות', example: 'חובה' },
       { header: 'אחרון להזמנה' },
       { header: 'אחרון לביטול' },
       { header: 'הערות' },
     ],
-    matchHint: 'הספר צריך להיות בקטלוג (לפי קוד ספר, או שם הספר אם אין קוד). ספר שכבר ברשימה מתעדכן; אחרת נוסף. מחיר ריק = המחיר מהקטלוג.',
+    matchHint: 'הספר צריך להיות בקטלוג (לפי קוד ספר, או שם הספר אם אין קוד). ספר שכבר ברשימה מתעדכן; אחרת נוסף בסוף הרשימה, לפי סדר השורות בקובץ. מחיר ריק = המחיר מהקטלוג.',
     importRow: async (r) => {
       const code = cellText(r['קוד ספר']);
       const name = cellText(r['שם הספר']);
@@ -389,14 +388,18 @@ export function classBooksImporter(classId: string, books: Book[], suppliers: Su
       const payload = {
         qty_per_student: Math.max(cellNumber(r['כמות לתלמיד']) ?? 1, 1),
         sale_price: cellNumber(r['מחיר מכירה']) ?? book.sale_price,
-        is_required: cellBool(r['חובה/רשות']) ?? true,
         notes: cellText(r['הערות']),
         ...dates,
         ...(sup ? { supplier_id: sup.id } : {}),
       };
+      let sort_order = 1;
+      if (!existing) {
+        const { data: last } = await supabase.from('class_books').select('sort_order').eq('class_id', classId).order('sort_order', { ascending: false }).limit(1).maybeSingle();
+        sort_order = (last?.sort_order ?? 0) + 1;
+      }
       const { error } = existing
         ? await supabase.from('class_books').update(payload).eq('id', existing.id)
-        : await supabase.from('class_books').insert({ ...payload, class_id: classId, book_id: book.id });
+        : await supabase.from('class_books').insert({ ...payload, sort_order, class_id: classId, book_id: book.id });
       if (error) return fail(dbErrorMessage(error.message));
       return { status: existing ? 'updated' : 'created' };
     },

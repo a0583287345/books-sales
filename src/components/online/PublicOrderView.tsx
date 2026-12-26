@@ -148,7 +148,7 @@ function ChangeForm({ data, code, onCancel, onSent }: { data: PublicOrderFull; c
     const list = [...(data.class_books ?? [])];
     for (const b of order.books)
       if (!list.some((x) => x.book_id === b.book_id))
-        list.push({ book_id: b.book_id, name: b.name, qty: b.qty, price: b.price, required: false, closed: true });
+        list.push({ book_id: b.book_id, name: b.name, qty: b.qty, price: b.price, closed: true });
     return list;
   }, [data.class_books, order.books]);
 
@@ -231,7 +231,7 @@ function ChangeForm({ data, code, onCancel, onSent }: { data: PublicOrderFull; c
                       <span className="flex-1">
                         <span className="block font-medium">{b.name}</span>
                         <span className="text-xs text-slate-500">
-                          {disabled ? 'לא ניתן להזמין עוד' : inOrder ? (on ? 'בהזמנה' : 'יוסר') : on ? 'יתווסף' : b.required ? 'חובה' : 'רשות'}
+                          {disabled ? 'לא ניתן להזמין עוד' : inOrder ? (on ? 'בהזמנה' : 'יוסר') : on ? 'יתווסף' : ''}
                         </span>
                       </span>
                       <span className="whitespace-nowrap text-slate-700">{money(b.price * b.qty)}</span>

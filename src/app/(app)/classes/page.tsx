@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ClipboardCopy, Copy, FileSpreadsheet, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
+import { ArrowDownAZ, ChevronDown, ChevronUp, ClipboardCopy, Copy, FileSpreadsheet, GripVertical, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthContext';
 import { useYear, type AcademicYear } from '@/components/YearContext';
@@ -48,14 +48,13 @@ type ClassBook = {
   qty_per_student: number;
   sale_price: number;
   supplier_id: string | null;
-  is_required: boolean;
   order_deadline: string | null;
   cancel_deadline: string | null;
   notes: string | null;
   sort_order: number;
 };
 const CLASS_BOOK_COLUMNS =
-  'id, class_id, book_id, qty_per_student, sale_price, supplier_id, is_required, order_deadline, cancel_deadline, notes, sort_order';
+  'id, class_id, book_id, qty_per_student, sale_price, supplier_id, order_deadline, cancel_deadline, notes, sort_order';
 
 async function fetchIys(yearId: string): Promise<IyOption[]> {
   const { data } = await supabase
@@ -365,7 +364,6 @@ function classBookExcelRow(
     'מחיר מכירה': cb.sale_price,
     ...(canSeeCost ? { 'מחיר קנייה': cost ?? '' } : {}),
     ספק: cb.supplier_id ? supplierName.get(cb.supplier_id) : '',
-    'חובה/רשות': cb.is_required ? 'חובה' : 'רשות',
     'אחרון להזמנה': formatDate(cb.order_deadline ?? iy.order_deadline),
     'אחרון לביטול': formatDate(cb.cancel_deadline ?? iy.cancel_deadline),
     הערות: cb.notes,
@@ -406,6 +404,7 @@ function ClassBooksPanel({
   const { hasPermission } = useAuth();
   const [rows, setRows] = useState<ClassBook[] | null>(null);
   const [importing, setImporting] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
   const bookById = useMemo(() => new Map(books.map((b) => [b.id, b])), [books]);
   const supplierName = useMemo(() => new Map(suppliers.map((s) => [s.id, s.name])), [suppliers]);
   const canCopy = hasPermission('classes_copy') && !!canEdit;
@@ -433,7 +432,7 @@ function ClassBooksPanel({
         book_id: book.id,
         sale_price: book.sale_price,
         supplier_id: preferred?.supplier_id ?? null,
-        sort_order: (rows?.length ?? 0) + 1,
+        sort_order: Math.max(0, ...(rows ?? []).map((r) => r.sort_order)) + 1,
       })
       .select(CLASS_BOOK_COLUMNS)
       .single();
@@ -458,16 +457,32 @@ function ClassBooksPanel({
     onCountChanged();
   };
 
-  const totals = useMemo(() => {
-    let required = 0;
-    let all = 0;
-    for (const r of rows ?? []) {
-      const t = r.sale_price * r.qty_per_student;
-      all += t;
-      if (r.is_required) required += t;
+  // סדר הרשימה = הסדר בקישור ההזמנה, בטלפון, באריזה, במדבקות ובמיילים
+  const saveOrder = async (next: ClassBook[]) => {
+    const prev = rows;
+    if (!prev || next.every((r, i) => r.id === prev[i]?.id)) return;
+    setRows(next.map((r, i) => ({ ...r, sort_order: i + 1 })));
+    const { error } = await supabase.rpc('reorder_class_books', { p_class: cls.id, p_ids: next.map((r) => r.id) });
+    if (error) {
+      toast.error(dbErrorMessage(error.message));
+      setRows(await fetchClassBooks(cls.id));
     }
-    return { required, all };
-  }, [rows]);
+  };
+  const move = (id: string, to: number) => {
+    const list = [...(rows ?? [])];
+    const from = list.findIndex((r) => r.id === id);
+    if (from < 0 || to < 0 || to >= list.length || from === to) return;
+    const [row] = list.splice(from, 1);
+    list.splice(to, 0, row);
+    void saveOrder(list);
+  };
+  const sortByName = () => {
+    if (!window.confirm('לסדר את כל הרשימה לפי א-ב? הסדר הנוכחי יוחלף.')) return;
+    const name = (r: ClassBook) => bookById.get(r.book_id)?.name ?? '';
+    void saveOrder([...(rows ?? [])].sort((a, b) => name(a).localeCompare(name(b), 'he', { numeric: true })));
+  };
+
+  const total = useMemo(() => (rows ?? []).reduce((s, r) => s + r.sale_price * r.qty_per_student, 0), [rows]);
 
   const exportClass = () =>
     exportToExcel(`${iy.instName} – כיתה ${cls.name} – ${yearName}`, [
@@ -539,17 +554,28 @@ function ClassBooksPanel({
         </div>
       )}
 
+      {canEdit && rows.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600 print:hidden">
+          <span className="flex-1">
+            הסדר כאן הוא הסדר בקישור ההזמנה, בטלפון, באריזה ובהדפסות. לשינוי – גוררים שורה או לוחצים על החיצים.
+          </span>
+          <Button variant="ghost" onClick={sortByName}>
+            <ArrowDownAZ className="h-4 w-4" /> סידור לפי א-ב
+          </Button>
+        </div>
+      )}
+
       {/* טבלת עריכה */}
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white print:hidden">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
+              <th className={`${cell} text-right`}>סדר</th>
               <th className={`${cell} text-right`}>ספר</th>
               <th className={`${cell} text-right`}>כמות</th>
               <th className={`${cell} text-right`}>מחיר מכירה</th>
               <th className={`${cell} text-right`}>ספק</th>
               {canSeeCost && <th className={`${cell} text-right`}>מחיר קנייה</th>}
-              <th className={`${cell} text-right`}>חובה</th>
               <th className={`${cell} text-right`}>אחרון להזמנה</th>
               <th className={`${cell} text-right`}>אחרון לביטול</th>
               <th className={`${cell} text-right`}>הערות</th>
@@ -557,20 +583,63 @@ function ClassBooksPanel({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {rows.map((r) => {
+            {rows.map((r, idx) => {
               const b = bookById.get(r.book_id);
               const cost = links.find((l) => l.book_id === r.book_id && l.supplier_id === r.supplier_id)?.purchase_price;
               return (
-                <tr key={r.id} className="align-top">
+                <tr
+                  key={r.id}
+                  className={`align-top ${dragId === r.id ? 'opacity-40' : ''}`}
+                  onDragOver={(e) => {
+                    if (dragId) e.preventDefault();
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragId) move(dragId, idx);
+                    setDragId(null);
+                  }}
+                >
                   <td className={cell}>
-                    <div className="font-medium">{b?.name}</div>
+                    <div className="flex items-center gap-1">
+                      {canEdit && (
+                        <span
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', r.id);
+                            const tr = e.currentTarget.closest('tr');
+                            if (tr) e.dataTransfer.setDragImage(tr, 0, 0);
+                            setDragId(r.id);
+                          }}
+                          onDragEnd={() => setDragId(null)}
+                          className="hidden cursor-grab p-1 text-slate-400 sm:block"
+                          title="גרירה לשינוי הסדר"
+                        >
+                          <GripVertical className="h-4 w-4" />
+                        </span>
+                      )}
+                      <span className="w-5 text-center text-slate-500">{idx + 1}</span>
+                      {canEdit && (
+                        <span className="flex flex-col">
+                          <button type="button" disabled={idx === 0} onClick={() => move(r.id, idx - 1)} className="px-1.5 py-1 text-slate-600 disabled:opacity-20" aria-label="למעלה">
+                            <ChevronUp className="h-4 w-4" />
+                          </button>
+                          <button type="button" disabled={idx === rows.length - 1} onClick={() => move(r.id, idx + 1)} className="px-1.5 py-1 text-slate-600 disabled:opacity-20" aria-label="למטה">
+                            <ChevronDown className="h-4 w-4" />
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className={cell}>
+                    <div className="min-w-36 font-medium">{b?.name}</div>
                     <div className="text-xs text-slate-400">{b?.code}</div>
                   </td>
                   <td className={cell}>
                     <input
                       disabled={!canEdit}
                       inputMode="numeric"
-                      className={`${inputClass} w-16`}
+                      className={`${inputClass} w-16 min-w-14`}
                       defaultValue={r.qty_per_student}
                       onBlur={(e) => {
                         const v = Math.max(1, toNumber(e.target.value) ?? 1);
@@ -582,7 +651,7 @@ function ClassBooksPanel({
                     <input
                       disabled={!canEdit}
                       inputMode="decimal"
-                      className={`${inputClass} w-24`}
+                      className={`${inputClass} w-24 min-w-20`}
                       defaultValue={r.sale_price}
                       onBlur={(e) => {
                         const v = toNumber(e.target.value) ?? 0;
@@ -607,16 +676,7 @@ function ClassBooksPanel({
                     </select>
                   </td>
                   {canSeeCost && <td className={`${cell} pt-3 text-slate-600`}>{cost != null ? money(cost) : '—'}</td>}
-                  <td className={`${cell} pt-3`}>
-                    <input
-                      type="checkbox"
-                      disabled={!canEdit}
-                      checked={r.is_required}
-                      onChange={(e) => void update(r, { is_required: e.target.checked })}
-                      title={r.is_required ? 'חובה' : 'רשות'}
-                    />
-                  </td>
-                  <td className={`${cell} w-40`}>
+                  <td className={`${cell} w-40 min-w-40`}>
                     <DateInput
                       disabled={!canEdit}
                       value={r.order_deadline ?? ''}
@@ -626,7 +686,7 @@ function ClassBooksPanel({
                       <div className="mt-0.5 text-[10px] text-slate-400">מוסד: {formatDate(iy.order_deadline)}</div>
                     )}
                   </td>
-                  <td className={`${cell} w-40`}>
+                  <td className={`${cell} w-40 min-w-40`}>
                     <DateInput
                       disabled={!canEdit}
                       value={r.cancel_deadline ?? ''}
@@ -669,8 +729,7 @@ function ClassBooksPanel({
             <tfoot className="bg-slate-50 text-sm">
               <tr>
                 <td colSpan={10} className="px-3 py-2">
-                  <span className="font-semibold">סה״כ לתלמיד:</span> חובה {money(totals.required)}
-                  {totals.all !== totals.required && <> · כולל רשות {money(totals.all)}</>}
+                  <span className="font-semibold">סה״כ כל הרשימה לתלמיד:</span> {money(total)}
                   <span className="mr-3 text-slate-500">({rows.length} ספרים)</span>
                 </td>
               </tr>
@@ -687,7 +746,7 @@ function ClassBooksPanel({
         <table className="mt-3 w-full border-collapse text-sm">
           <thead>
             <tr>
-              {['#', 'קוד', 'שם הספר', 'כמות', 'מחיר', 'חובה/רשות', 'ביטול עד'].map((h) => (
+              {['#', 'קוד', 'שם הספר', 'כמות', 'מחיר', 'ביטול עד'].map((h) => (
                 <th key={h} className="border border-slate-400 px-2 py-1 text-right">{h}</th>
               ))}
             </tr>
@@ -702,7 +761,6 @@ function ClassBooksPanel({
                   <td className="border border-slate-400 px-2 py-1">{b?.name}</td>
                   <td className="border border-slate-400 px-2 py-1">{r.qty_per_student}</td>
                   <td className="border border-slate-400 px-2 py-1">{money(r.sale_price)}</td>
-                  <td className="border border-slate-400 px-2 py-1">{r.is_required ? 'חובה' : 'רשות'}</td>
                   <td className="border border-slate-400 px-2 py-1">{formatDate(r.cancel_deadline ?? iy.cancel_deadline)}</td>
                 </tr>
               );
@@ -710,8 +768,7 @@ function ClassBooksPanel({
           </tbody>
         </table>
         <p className="mt-2 text-sm">
-          סה״כ חובה: {money(totals.required)}
-          {totals.all !== totals.required && <> · כולל רשות: {money(totals.all)}</>}
+          סה״כ כל הרשימה: {money(total)}
         </p>
       </div>
     </div>

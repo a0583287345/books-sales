@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { APP_FULL_NAME } from '@/lib/brand';
 import { CheckCircle2, KeyRound, Mail, RotateCcw, Save, Send, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { callServerApi } from '@/lib/apiClient';
@@ -50,7 +51,7 @@ export function EmailSettingsTab() {
       .update({
         enabled: next.enabled,
         gmail_user: next.gmail_user?.trim() || null,
-        from_name: next.from_name.trim() || 'מכירת ספרי לימוד',
+        from_name: next.from_name.trim() || APP_FULL_NAME,
         reply_to: next.reply_to?.trim() || null,
         signature: next.signature?.trim() || null,
         daily_limit: next.daily_limit,

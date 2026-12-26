@@ -60,5 +60,5 @@ function redirectWithCookies(request: NextRequest, from: NextResponse, path: str
 
 export const config = {
   // לא מריצים על API (שם יש בדיקה משלו), קבצים סטטיים ותמונות
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|icon.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|icon.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
 };

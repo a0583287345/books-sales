@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { History, Inbox, Lock, Mail, PhoneCall, ShieldCheck, Users } from 'lucide-react';
+import { History, Inbox, Lock, Mail, PhoneCall, ShieldCheck, Tag, Users } from 'lucide-react';
 import { useAuth } from '@/components/AuthContext';
 import { LockedPage } from '@/components/Protect';
 import { toast } from '@/components/Toaster';
@@ -11,6 +11,7 @@ import { UsersTab } from '@/components/settings/UsersTab';
 import { AuditLogTab } from '@/components/settings/AuditLogTab';
 import { EmailSettingsTab } from '@/components/settings/EmailSettingsTab';
 import { EmailLogTab } from '@/components/settings/EmailLogTab';
+import { LabelPrinterTab } from '@/components/settings/LabelPrinterTab';
 import { PhoneLineTab } from '@/components/settings/PhoneLineTab';
 
 const TABS = [
@@ -20,6 +21,7 @@ const TABS = [
   { id: 'email', label: 'מיילים', icon: Mail, perm: 'email_settings', Component: EmailSettingsTab },
   { id: 'email_log', label: 'יומן מיילים', icon: Inbox, perm: 'emails_view', Component: EmailLogTab },
   { id: 'phone', label: 'קו טלפוני', icon: PhoneCall, perm: ['ivr_view', 'ivr_settings'], Component: PhoneLineTab },
+  { id: 'labels', label: 'מדבקות', icon: Tag, perm: 'settings_manage', Component: LabelPrinterTab },
 ] as const;
 
 const RANK: Record<PermissionState, number> = { allowed: 2, locked: 1, hidden: 0 };

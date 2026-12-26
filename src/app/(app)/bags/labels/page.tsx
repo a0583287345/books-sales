@@ -1,25 +1,24 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import QRCode from 'qrcode';
-import { ArrowRight, CheckCircle2, Printer } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Printer, Settings2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { PageGuard } from '@/components/Protect';
 import { Button, EmptyState, Spinner } from '@/components/ui';
 import { toast } from '@/components/Toaster';
 import { dbErrorMessage } from '@/lib/dbErrors';
-import { money } from '@/lib/format';
-import { DELIVERY_LABELS } from '@/lib/orders';
+import { useLabelPrinter } from '@/lib/labelPrinter';
+import type { Label } from '@/components/warehouse/BagLabel';
+import { LabelPrinterSettings } from '@/components/warehouse/LabelPrinterSettings';
+import { A4_PER_SHEET, LabelSheets } from '@/components/warehouse/LabelSheets';
 import { bagUrl, readLabelIds, type LabelData } from '@/lib/warehouse';
 
 // =====================================================================
-// מדבקות לשקיות: דף A4, ‏3 עמודות × 8 שורות (70×37 מ"מ). אפשר להתחיל ממיקום מסוים בדף.
+// מדבקות לשקיות. לפי הגדרת המחשב (useLabelPrinter): דף A4 של 3×8 מדבקות, או מדפסת מדבקות – מדבקה אחת לעמוד.
+// ?auto=1 – ההדפסה נפתחת מיד (כפתור "הדפסת מדבקה" / סיום אריזה כשיש מדפסת מדבקות).
 // =====================================================================
-
-const COLS = 3;
-const ROWS = 8;
-const PER_SHEET = COLS * ROWS;
 
 export default function LabelsPage() {
   return (
@@ -31,14 +30,17 @@ export default function LabelsPage() {
   );
 }
 
-type Label = LabelData & { qr: string };
-
 function LabelsScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const [ids, setIds] = useState<string[] | null>(null);
   const [labels, setLabels] = useState<Label[] | null>(null);
   const [start, setStart] = useState(1);
+  const [printer, setPrinter] = useLabelPrinter();
+  const [showSettings, setShowSettings] = useState(false);
+  const [printed, setPrinted] = useState(false);
+  const roll = printer.mode === 'roll';
+  const auto = roll && params.get('auto') === '1';
 
   // המזהים – מהקישור או (להרבה שקיות) מהלשונית; נקרא אחרי הטעינה בדפדפן
   const paramsKey = params.toString();
@@ -61,7 +63,7 @@ function LabelsScreen() {
       }
       const rows = (data as unknown as LabelData[]) ?? [];
       const withQr = await Promise.all(
-        rows.map(async (r) => ({ ...r, qr: await QRCode.toDataURL(bagUrl(r.code), { margin: 0, width: 160, errorCorrectionLevel: 'M' }) }))
+        rows.map(async (r) => ({ ...r, qr: await QRCode.toDataURL(bagUrl(r.code), { margin: 0, width: 320, errorCorrectionLevel: 'M' }) }))
       );
       if (!cancelled) setLabels(withQr);
     })();
@@ -70,109 +72,97 @@ function LabelsScreen() {
     };
   }, [idsKey]);
 
-  const markPrinted = async () => {
-    const { error } = await supabase.rpc('mark_labels_printed', { p_bags: ids ?? [] });
-    if (error) return toast.error(dbErrorMessage(error.message));
-    toast.success('סומן שהמדבקות הודפסו');
-  };
+  const markPrinted = useCallback(
+    async (goBack: boolean) => {
+      const { error } = await supabase.rpc('mark_labels_printed', { p_bags: idsKey.split(',').filter(Boolean) });
+      if (error) return toast.error(dbErrorMessage(error.message));
+      toast.success('סומן שהמדבקות הודפסו');
+      if (goBack) router.back();
+    },
+    [idsKey, router]
+  );
+
+  // הדפסה מיידית – פעם אחת, אחרי שהמדבקות מוכנות
+  const autoDone = useRef(false);
+  const ready = !!labels?.length;
+  useEffect(() => {
+    if (!auto || !ready || autoDone.current) return;
+    const timer = setTimeout(() => {
+      autoDone.current = true;
+      window.print();
+      setPrinted(true);
+      // בלי חלון הדפסה אין מה לאשר – מסמנים וחוזרים
+      if (printer.silent) void markPrinted(true);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [auto, ready, printer.silent, markPrinted]);
 
   if (ids === null) return <Spinner />;
   if (!ids.length) return <EmptyState>לא נבחרו שקיות</EmptyState>;
   if (!labels) return <Spinner />;
   if (!labels.length) return <EmptyState>לא נמצאו שקיות להדפסה</EmptyState>;
 
-  // תאים ריקים בתחילת הדף הראשון (מדבקות שכבר נוצלו)
-  const cells: (Label | null)[] = [...Array(start - 1).fill(null), ...labels];
-  const sheets: (Label | null)[][] = [];
-  for (let i = 0; i < cells.length; i += PER_SHEET) sheets.push(cells.slice(i, i + PER_SHEET));
+  const pages = roll ? labels.length : Math.ceil((labels.length + start - 1) / A4_PER_SHEET);
+  const print = () => {
+    window.print();
+    setPrinted(true);
+  };
 
   return (
     <div>
-      <style>{`
-        @media print {
-          @page { size: A4; margin: 0; }
-          body * { visibility: hidden !important; }
-          .label-sheets, .label-sheets * { visibility: visible !important; }
-          .label-sheets { position: absolute; inset: 0; }
-          .label-sheet { box-shadow: none !important; margin: 0 !important; break-after: page; }
-        }
-      `}</style>
-
-      <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <Button variant="ghost" onClick={() => router.back()}>
           <ArrowRight className="h-4 w-4" /> חזרה
         </Button>
         <span className="text-sm text-slate-600">
-          {labels.length} מדבקות · {sheets.length} דפים
+          {labels.length} מדבקות · {roll ? `מדפסת מדבקות ${printer.width}×${printer.height} מ״מ` : `${pages} דפי A4`}
         </span>
-        <label className="flex items-center gap-2 text-sm">
-          להתחיל ממדבקה מס׳
-          <select className="rounded-lg border border-slate-300 px-2 py-1.5" value={start} onChange={(e) => setStart(Number(e.target.value))}>
-            {Array.from({ length: PER_SHEET }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-          <span className="text-xs text-slate-400">(לדף שחלק ממנו כבר נוצל; הספירה מימין לשמאל, שורה אחרי שורה)</span>
-        </label>
+        {!roll && (
+          <label className="flex items-center gap-2 text-sm">
+            להתחיל ממדבקה מס׳
+            <select className="rounded-lg border border-slate-300 px-2 py-1.5" value={start} onChange={(e) => setStart(Number(e.target.value))}>
+              {Array.from({ length: A4_PER_SHEET }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+            <span className="text-xs text-slate-500">(לדף שחלק ממנו כבר נוצל; הספירה מימין לשמאל, שורה אחרי שורה)</span>
+          </label>
+        )}
         <div className="flex-1" />
-        <Button onClick={() => window.print()}>
+        <Button variant="secondary" onClick={() => setShowSettings((v) => !v)}>
+          <Settings2 className="h-4 w-4" /> מדפסת וגודל מדבקה
+        </Button>
+        <Button onClick={print}>
           <Printer className="h-4 w-4" /> הדפסה
         </Button>
-        <Button variant="secondary" onClick={markPrinted}>
+        <Button variant="secondary" onClick={() => markPrinted(false)}>
           <CheckCircle2 className="h-4 w-4" /> סימון שהודפסו
         </Button>
       </div>
-      <p className="mb-3 text-xs text-slate-500 print:hidden">
-        בחלון ההדפסה: גודל נייר A4, שוליים &quot;ללא&quot;, קנה מידה 100% (לא &quot;התאמה לדף&quot;).
+
+      {showSettings && (
+        <div className="mb-4 max-w-3xl">
+          <LabelPrinterSettings printer={printer} onChange={setPrinter} preview={false} />
+        </div>
+      )}
+
+      {printed && !(auto && printer.silent) && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-blue-50 p-4">
+          <span className="flex-1 font-medium">המדבקות יצאו מהמדפסת?</span>
+          <Button variant="success" onClick={() => markPrinted(true)} className="px-5 py-3 text-base">
+            <CheckCircle2 className="h-5 w-5" /> כן, לסמן ולחזור
+          </Button>
+          <Button variant="secondary" onClick={print} className="px-5 py-3 text-base">
+            <Printer className="h-5 w-5" /> להדפיס שוב
+          </Button>
+        </div>
+      )}
+
+      <p className="mb-3 text-xs text-slate-500">
+        בחלון ההדפסה: {roll ? `לבחור את מדפסת המדבקות, גודל נייר ${printer.width}×${printer.height} מ״מ` : 'גודל נייר A4'}, שוליים &quot;ללא&quot;, קנה מידה 100%.
       </p>
 
-      <div className="label-sheets space-y-6">
-        {sheets.map((sheet, si) => (
-          <div
-            key={si}
-            className="label-sheet mx-auto grid bg-white shadow"
-            style={{ width: '210mm', height: '297mm', gridTemplateColumns: `repeat(${COLS}, 70mm)`, gridTemplateRows: `repeat(${ROWS}, 37.125mm)` }}
-          >
-            {Array.from({ length: PER_SHEET }, (_, i) => sheet[i] ?? null).map((l, i) => (
-              <div key={i} className="overflow-hidden" style={{ padding: '2.5mm 3mm', outline: '1px dashed #e2e8f0' }}>
-                {l && <LabelCell l={l} />}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function LabelCell({ l }: { l: Label }) {
-  const paid = l.balance <= 0;
-  const books = l.items.reduce((s, i) => s + i.qty, 0);
-  return (
-    <div className="flex h-full gap-1.5" style={{ fontSize: '7.5pt', lineHeight: 1.2 }}>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="truncate text-slate-600">
-          {l.inst_name} · כיתה {l.class_name}
-        </div>
-        <div className="truncate font-bold" style={{ fontSize: '11pt', lineHeight: 1.15 }}>{l.student_name}</div>
-        {l.id_number && <div className="truncate">ת״ז {l.id_number}</div>}
-        <div className="truncate">
-          הזמנה <b>{l.order_number}</b> · שקית {l.bag_no}/{l.bag_count}
-          {l.is_partial && <b> · חסר</b>}
-        </div>
-        <div className="truncate">{DELIVERY_LABELS[l.delivery_method]}</div>
-        <div className="truncate text-slate-600" style={{ fontSize: '6.5pt' }}>
-          {books} ספרים: {l.items.map((i) => (i.qty > 1 ? `${i.name}×${i.qty}` : i.name)).join(', ')}
-        </div>
-        <div className="mt-auto truncate font-bold" style={{ fontSize: '9pt' }}>
-          {paid ? 'שולם ✓' : `לתשלום: ${money(l.balance)}`}
-        </div>
-      </div>
-      <div className="flex shrink-0 flex-col items-center justify-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={l.qr} alt={l.code} style={{ width: '19mm', height: '19mm' }} />
-        <div dir="ltr" style={{ fontSize: '6.5pt' }}>{l.code}</div>
-      </div>
+      <LabelSheets labels={labels} printer={printer} start={start} />
     </div>
   );
 }

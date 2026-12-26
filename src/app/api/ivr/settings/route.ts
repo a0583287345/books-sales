@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin, userClient } from '@/lib/supabase-admin';
-import { IVR_TRANSFER_FOLDER } from '@/lib/ivr/texts';
+import { IVR_TRANSFER_FOLDER, voiceKey } from '@/lib/ivr/texts';
 
 // =====================================================================
 // עדכון שלוחת ההעברה למשרד בימות המשיח (/8, type=routing) לפי המספר שבמסך "קו טלפוני ← הגדרות".
@@ -9,6 +9,40 @@ import { IVR_TRANSFER_FOLDER } from '@/lib/ivr/texts';
 // =====================================================================
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
+
+const YEMOT_API = 'https://www.call2all.co.il/ym/api';
+
+async function readIni(token: string, what: string): Promise<string | null> {
+  const res = await fetch(`${YEMOT_API}/GetTextFile?${new URLSearchParams({ token, what })}`);
+  const data = (await res.json().catch(() => ({}))) as { responseStatus?: string; contents?: unknown };
+  return data.responseStatus === 'OK' && typeof data.contents === 'string' ? data.contents : null;
+}
+
+/** קול ומהירות בקובץ ההגדרות של שלוחת ה-API: קוראים את הקיים ומשנים רק את שתי השורות – שאר ההגדרות נשמרות */
+async function writeVoice(token: string, voice: string | null, rate: number) {
+  // שלוחת ה-API – הראשית או אחת מ-1–9 (מזוהה לפי הכתובת שלנו)
+  let what = '';
+  let ini = '';
+  for (const ext of ['', '1', '2', '3', '4', '5', '6', '7', '8', '9']) {
+    const path = `ivr2:${ext ? `/${ext}` : ''}/ext.ini`;
+    const text = await readIni(token, path);
+    if (text && /^\s*type\s*=\s*api\s*$/im.test(text) && text.includes('/api/ivr/yemot')) {
+      what = path;
+      ini = text;
+      break;
+    }
+  }
+  if (!what) throw new Error('לא נמצאה שלוחת ה-API בימות המשיח – ההגדרות שם לא שונו');
+
+  const lines = ini.split(/\r?\n/).filter((l) => !/^\s*tts_(voice|rate)\s*=/i.test(l));
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  if (voice) lines.push(`tts_voice=${voice}`);
+  if (rate) lines.push(`tts_rate=${rate}`);
+  const contents = `${lines.join('\n')}\n`;
+  const res = await fetch(`${YEMOT_API}/UploadTextFile`, { method: 'POST', body: new URLSearchParams({ token, what, contents }) });
+  const data = (await res.json().catch(() => ({}))) as { responseStatus?: string; message?: string };
+  if (data.responseStatus !== 'OK') throw new Error(`ימות המשיח לא קיבלו את העדכון: ${data.message ?? res.status}`);
+}
 
 export async function POST(request: Request) {
   const token = request.headers.get('Authorization')?.replace('Bearer ', '') ?? '';
@@ -28,7 +62,7 @@ export async function POST(request: Request) {
     return fail('בקשה לא תקינה');
   }
 
-  const { data: st } = await db.from('ivr_settings').select('transfer_phone').eq('id', 1).single();
+  const { data: st } = await db.from('ivr_settings').select('transfer_phone, tts_voice, tts_rate').eq('id', 1).single();
   const phone = (st?.transfer_phone ?? '').replace(/\D/g, '');
 
   if (body.action === 'mark_manual') {
@@ -51,6 +85,21 @@ export async function POST(request: Request) {
     } catch {
       return NextResponse.json({ ok: false, reason: 'network' });
     }
+  }
+
+  if (body.action === 'sync_voice') {
+    const apiToken = process.env.YEMOT_API_TOKEN;
+    if (!apiToken) return NextResponse.json({ synced: false, reason: 'no_token' });
+    const voice = st?.tts_voice ?? null;
+    const rate = st?.tts_rate ?? 0;
+    try {
+      await writeVoice(apiToken, voice, rate);
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : 'אין חיבור לימות המשיח – נסו שוב', 502);
+    }
+    const { error } = await db.from('ivr_settings').update({ tts_synced: voiceKey(voice, rate) }).eq('id', 1);
+    if (error) return fail(error.message);
+    return NextResponse.json({ synced: true });
   }
 
   if (body.action !== 'sync_transfer') return fail('פעולה לא מוכרת');

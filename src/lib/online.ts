@@ -5,7 +5,7 @@
 
 export type LinkState = 'ok' | 'not_found' | 'inactive' | 'closed_year' | 'not_open' | 'locked';
 
-export type PublicBook = { book_id: string; name: string; qty: number; price: number; required: boolean; closed: boolean };
+export type PublicBook = { book_id: string; name: string; qty: number; price: number; closed: boolean };
 export type PublicClass = {
   id: string;
   name: string;

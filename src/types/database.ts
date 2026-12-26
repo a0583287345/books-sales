@@ -1096,6 +1096,9 @@ export type Database = {
           transfer_phone: string | null
           transfer_synced_at: string | null
           transfer_synced_phone: string | null
+          tts_rate: number
+          tts_synced: string | null
+          tts_voice: string | null
           unknown_mode: string
           updated_at: string
         }
@@ -1116,6 +1119,9 @@ export type Database = {
           transfer_phone?: string | null
           transfer_synced_at?: string | null
           transfer_synced_phone?: string | null
+          tts_rate?: number
+          tts_synced?: string | null
+          tts_voice?: string | null
           unknown_mode?: string
           updated_at?: string
         }
@@ -1135,6 +1141,9 @@ export type Database = {
           transfer_phone?: string | null
           transfer_synced_at?: string | null
           transfer_synced_phone?: string | null
+          tts_rate?: number
+          tts_synced?: string | null
+          tts_voice?: string | null
           unknown_mode?: string
           updated_at?: string
         }
@@ -2765,6 +2774,10 @@ export type Database = {
         Returns: string
       }
       request_ip: { Args: Record<PropertyKey, never>; Returns: string }
+      reorder_class_books: {
+        Args: { p_class: string; p_ids: string[] }
+        Returns: undefined
+      }
       request_order_change: {
         Args: {
           p_add: string[]

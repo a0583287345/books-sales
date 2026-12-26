@@ -14,6 +14,7 @@ import { toast } from '@/components/Toaster';
 import { dbErrorMessage } from '@/lib/dbErrors';
 import { formatDate, money } from '@/lib/format';
 import { DELIVERY_LABELS, type OrderStatus } from '@/lib/orders';
+import { useLabelPrinter } from '@/lib/labelPrinter';
 import { fetchPackDetails, openLabels, type PackBag, type PackDetails, type PackItem } from '@/lib/warehouse';
 
 export default function PackOrderPage() {
@@ -35,6 +36,7 @@ function PackScreen() {
   const [data, setData] = useState<PackDetails | null | undefined>(undefined);
   const [editing, setEditing] = useState<PackBag | 'new' | null>(null);
   const [delivering, setDelivering] = useState<PackBag | null>(null);
+  const [printer] = useLabelPrinter();
   const [showCancelled, setShowCancelled] = useState(false);
 
   const reload = useCallback(async () => setData(await fetchPackDetails(id)), [id]);
@@ -169,7 +171,8 @@ function PackScreen() {
       {/* שקיות */}
       <div className="space-y-3">
         {shownBags.map((b) => {
-          const its = b.items.map((x) => ({ ...x, item: items.find((i) => i.id === x.order_item_id) }));
+          // לפי סדר הספרים בהזמנה (= סדר רשימת הכיתה)
+          const its = items.flatMap((item) => b.items.filter((x) => x.order_item_id === item.id).map((x) => ({ ...x, item })));
           const isHighlight = highlight === b.code;
           return (
             <div key={b.id} className={`rounded-2xl bg-white p-4 shadow-sm print:break-inside-avoid print:shadow-none ${isHighlight ? 'ring-2 ring-blue-500' : ''} ${b.status === 'cancelled' ? 'opacity-60 print:hidden' : ''}`}>
@@ -244,8 +247,10 @@ function PackScreen() {
           data={data}
           bag={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={async () => {
+          onSaved={async (bagId, isNew) => {
             setEditing(null);
+            // מדפסת מדבקות עם "הדפסה אוטומטית בסיום אריזה"
+            if (isNew && printer.mode === 'roll' && printer.afterPack && hasPermission('labels_print')) return openLabels(router, [bagId]);
             await reload();
           }}
         />
@@ -265,7 +270,7 @@ function PackScreen() {
   );
 }
 
-function PackModal({ data, bag, onClose, onSaved }: { data: PackDetails; bag: PackBag | null; onClose: () => void; onSaved: () => void }) {
+function PackModal({ data, bag, onClose, onSaved }: { data: PackDetails; bag: PackBag | null; onClose: () => void; onSaved: (bagId: string, isNew: boolean) => void }) {
   const { order, items } = data;
   // כמה אפשר לשים בשקית הזו לכל פריט: לא יותר ממה שנשאר בהזמנה ולא יותר מהזמין לאריזה
   const limits = useMemo(() => {
@@ -297,7 +302,7 @@ function PackModal({ data, bag, onClose, onSaved }: { data: PackDetails; bag: Pa
 
   const save = async () => {
     setSaving(true);
-    const { error } = await supabase.rpc('save_bag', {
+    const { data: bagId, error } = await supabase.rpc('save_bag', {
       p_order: order.id,
       p_bag: bag?.id,
       p_lines: items.filter((i) => (qty[i.id] ?? 0) > 0).map((i) => ({ order_item_id: i.id, qty: qty[i.id] })),
@@ -306,7 +311,7 @@ function PackModal({ data, bag, onClose, onSaved }: { data: PackDetails; bag: Pa
     setSaving(false);
     if (error) return toast.error(dbErrorMessage(error.message));
     toast.success(bag ? 'השקית עודכנה' : 'השקית נארזה');
-    onSaved();
+    onSaved(bagId, !bag || bag.status === 'picking');
   };
 
   return (

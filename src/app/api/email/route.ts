@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { APP_FULL_NAME } from '@/lib/brand';
 import { supabaseAdmin, userClient } from '@/lib/supabase-admin';
 import { buildAttachments } from '@/lib/email/attachments';
 import { configProblem, getEmailConfig, processQueue, sentToday } from '@/lib/email/server';
@@ -100,7 +101,7 @@ export async function POST(request: Request) {
           .insert({
             kind: 'test',
             to_email: to,
-            subject: 'מייל בדיקה – מכירת ספרי לימוד',
+            subject: `מייל בדיקה – ${APP_FULL_NAME}`,
             body: 'שלום,\n\nזהו מייל בדיקה. אם קיבלת אותו – השליחה מהמערכת עובדת.',
             created_by: user.id,
           })
