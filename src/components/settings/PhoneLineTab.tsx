@@ -302,6 +302,7 @@ function SettingsTab() {
   const [st, setSt] = useState<SettingsRow | null>(null);
   const [saved, setSaved] = useState<SettingsRow | null>(null);
   const [saving, setSaving] = useState(false);
+  const [yemotFiles, setYemotFiles] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('ivr_settings').select('*').eq('id', 1).single();
@@ -414,6 +415,15 @@ function SettingsTab() {
     }
   };
 
+  const viewYemot = async () => {
+    try {
+      const r = await callServerApi<{ files: { path: string; text: string }[]; names: string[] }>('/api/ivr/settings', { action: 'view' });
+      setYemotFiles([...r.files.map((f) => `### ${f.path}\n${f.text.trim()}`), `### קבצים ושלוחות בתיקייה הראשית\n${r.names.join('\n')}`].join('\n\n'));
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
   const transferOff = (mode: string) => mode === 'transfer' && !transferReady;
 
   const checkYemot = async () => {
@@ -475,7 +485,11 @@ function SettingsTab() {
         <Button variant="secondary" onClick={checkYemot}>
           <PhoneCall className="h-4 w-4" /> בדיקת חיבור לימות המשיח
         </Button>
+        <Button variant="ghost" onClick={viewYemot}>הצגת ההגדרות בימות המשיח</Button>
         </div>
+        {yemotFiles !== null && (
+          <pre dir="ltr" className="max-h-96 overflow-auto rounded-lg bg-slate-50 p-3 text-left text-xs whitespace-pre-wrap">{yemotFiles}</pre>
+        )}
       </section>
 
       {/* קול ומהירות */}

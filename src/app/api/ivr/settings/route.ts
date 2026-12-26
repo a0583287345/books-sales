@@ -18,6 +18,24 @@ async function readIni(token: string, what: string): Promise<string | null> {
   return data.responseStatus === 'OK' && typeof data.contents === 'string' ? data.contents : null;
 }
 
+const hideSecrets = (ini: string) =>
+  ini
+    .replace(/([?&](?:key|token)=)[^&\s]*/gi, '$1***')
+    .replace(/^(\s*[^=\n]*(?:pass|token|secret|pin|code|key)[^=\n]*=).*$/gim, '$1***');
+
+/** צפייה בלבד: ההגדרות הקיימות בימות המשיח (המערכת, השלוחה הראשית ו-1–9) ושמות הקבצים בתיקייה הראשית */
+async function readSettings(token: string) {
+  const paths = ['ivr2:/ivr.ini', 'ivr2:/ext.ini', ...Array.from({ length: 9 }, (_, i) => `ivr2:/${i + 1}/ext.ini`)];
+  const files = await Promise.all(paths.map(async (path) => ({ path: path.replace('ivr2:', ''), text: await readIni(token, path) })));
+  const res = await fetch(`${YEMOT_API}/GetIVR2Dir?${new URLSearchParams({ token, path: 'ivr2:/' })}`);
+  const dir = (await res.json().catch(() => ({}))) as { files?: { name?: string }[]; ini?: { name?: string }[]; dirs?: { name?: string }[] };
+  const names = [dir.dirs, dir.ini, dir.files].flatMap((l) => (Array.isArray(l) ? l.map((x) => x.name ?? '') : [])).filter(Boolean);
+  return {
+    files: files.filter((f) => f.text !== null).map((f) => ({ path: f.path, text: hideSecrets(f.text!) })),
+    names,
+  };
+}
+
 /** קול ומהירות בקובץ ההגדרות של שלוחת ה-API: קוראים את הקיים ומשנים רק את שתי השורות – שאר ההגדרות נשמרות */
 async function writeVoice(token: string, voice: string | null, rate: number) {
   // שלוחת ה-API – הראשית או אחת מ-1–9 (מזוהה לפי הכתובת שלנו)
@@ -84,6 +102,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, units: data.units ?? null, username: data.username ?? null });
     } catch {
       return NextResponse.json({ ok: false, reason: 'network' });
+    }
+  }
+
+  if (body.action === 'view') {
+    const apiToken = process.env.YEMOT_API_TOKEN;
+    if (!apiToken) return fail('לא הוגדר מפתח API של ימות המשיח');
+    try {
+      return NextResponse.json(await readSettings(apiToken));
+    } catch {
+      return fail('אין חיבור לימות המשיח – נסו שוב', 502);
     }
   }
 
